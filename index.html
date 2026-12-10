@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>MTG Trading Cockpit</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 14px; }
+    .container { max-width: 480px; margin: 0 auto; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .tab-btn { flex: 1; padding: 11px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #94a3b8; font-weight: 700; cursor: pointer; }
+    .tab-btn.active { background: #38bdf8; color: #0f172a; border-color: #38bdf8; }
+    .card { background: #1e293b; border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+    h1 { font-size: 1.15rem; margin: 0 0 12px; color: #38bdf8; text-align: center; }
+    h2 { font-size: 0.98rem; margin: 0 0 10px; color: #fbbf24; }
+    label { display: block; font-size: 0.8rem; color: #94a3b8; margin: 10px 0 4px; }
+    input, select, button.action { width: 100%; box-sizing: border-box; padding: 11px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 0.95rem; }
+    input:focus, select:focus { outline: none; border-color: #38bdf8; }
+    .suggestions { background: #0f172a; border: 1px solid #334155; border-radius: 10px; max-height: 180px; overflow-y: auto; margin-top: 4px; }
+    .suggestions div { padding: 10px 12px; border-bottom: 1px solid #1e293b; cursor: pointer; }
+    .row { display: flex; gap: 10px; }
+    .row > div { flex: 1; }
+    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .kpi-box { background: #0f172a; padding: 12px; border-radius: 10px; text-align: center; border: 1px solid #334155; }
+    .kpi-val { font-size: 1.25rem; font-weight: 800; color: #f8fafc; }
+    .kpi-lbl { font-size: 0.75rem; color: #94a3b8; margin-top: 4px; }
+    .pos-item { background: #0f172a; padding: 10px; border-radius: 8px; margin-bottom: 8px; border-left: 3px solid #38bdf8; font-size: 0.85rem; }
+    .btn { background: #10b981; color: #052e16; font-weight: 700; border: none; margin-top: 16px; cursor: pointer; }
+    .btn-sell { background: #f59e0b; color: #451a03; }
+    .btn-mini { background: #334155; color: #f8fafc; font-size: 0.82rem; padding: 8px; margin-top: 8px; border: none; cursor: pointer; width: 100%; border-radius: 8px; }
+    .status { margin-top: 12px; font-size: 0.88rem; text-align: center; color: #38bdf8; }
+    .comp-result { background: #0f172a; border-left: 3px solid #10b981; padding: 10px; border-radius: 8px; margin-top: 10px; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card" style="padding:12px;">
+      <label style="margin-top:0">Token GitHub (Actions R/W + Contents Read)</label>
+      <input type="password" id="ghToken" placeholder="github_pat_xxxxxxxxxxxx" onchange="saveToken()" />
+    </div>
+
+    <div class="tabs">
+      <button id="tabTrade" class="tab-btn active" onclick="switchTab('trade')">🃏 Saisie Trade</button>
+      <button id="tabDash" class="tab-btn" onclick="switchTab('dash')">📊 Dashboard P&L</button>
+    </div>
+
+    <!-- ONGLET 1 : SAISIE & COMPARATEUR -->
+    <div id="viewTrade">
+      <div class="card">
+        <h2>⚖️ Comparateur Coût Rendu (FR vs UE)</h2>
+        <div class="row">
+          <div><label>Qté visée</label><input type="number" id="cmpQty" value="4" min="1" oninput="compareOffers()" /></div>
+          <div><label>Prix FR (€/u)</label><input type="number" id="frPrice" step="0.01" placeholder="6.00" oninput="compareOffers()" /></div>
+          <div><label>Port FR (€)</label><input type="number" id="frShip" step="0.01" value="1.90" oninput="compareOffers()" /></div>
+        </div>
+        <div class="row">
+          <div><label>Prix UE (€/u)</label><input type="number" id="euPrice" step="0.01" placeholder="5.00" oninput="compareOffers()" /></div>
+          <div><label>Port UE (€)</label><input type="number" id="euShip" step="0.01" value="3.00" oninput="compareOffers()" /></div>
+          <div style="display:flex;align-items:flex-end;"><button class="btn-mini" onclick="applyBestOffer()">Appliquer ↓</button></div>
+        </div>
+        <div id="cmpOutput" class="comp-result" style="display:none;"></div>
+      </div>
+
+      <div class="card">
+        <h1>🃏 Enregistrer un Mouvement</h1>
+        <label>Opération</label>
+        <select id="actionType" onchange="updateActionStyle()">
+          <option value="ACHAT">🟢 ACHAT (Entrée en stock)</option>
+          <option value="VENTE">💶 VENTE (Sortie de stock)</option>
+        </select>
+
+        <label>Rechercher la carte (3 lettres min.)</label>
+        <input type="text" id="cardSearch" placeholder="Ex: Fable of the Mirror..." autocomplete="off" oninput="searchCards(this.value)" />
+        <div id="suggestions" class="suggestions" style="display:none;"></div>
+
+        <label>Extension exacte</label>
+        <select id="setSelect"><option value="">-- Choisis d'abord une carte --</option></select>
+
+        <div class="row">
+          <div><label>Quantité</label><input type="number" id="qty" value="4" min="1" /></div>
+          <div><label>Prix unitaire (€)</label><input type="number" id="priceEur" step="0.01" placeholder="2.50" /></div>
+        </div>
+
+        <label>Frais de port totaux commande (€)</label>
+        <input type="number" id="shippingEur" step="0.01" value="2.40" />
+
+        <button id="submitBtn" class="btn action" onclick="submitTrade()">Enregistrer l'ACHAT</button>
+        <div id="status" class="status"></div>
+      </div>
+    </div>
+
+    <!-- ONGLET 2 : DASHBOARD P&L & CAPITAL -->
+    <div id="viewDash" style="display:none;">
+      <div class="card">
+        <h1>📊 Pilotage Capital (Budget 200 €)</h1>
+        <div class="kpi-grid">
+          <div class="kpi-box"><div id="kpiCash" class="kpi-val" style="color:#10b981;">200.00 €</div><div class="kpi-lbl">Trésorerie disponible</div></div>
+          <div class="kpi-box"><div id="kpiEngaged" class="kpi-val" style="color:#38bdf8;">0.00 €</div><div class="kpi-lbl">Capital engagé (Stock)</div></div>
+          <div class="kpi-box"><div id="kpiProfit" class="kpi-val" style="color:#fbbf24;">+0.00 €</div><div class="kpi-lbl">Profit Net Cumulé</div></div>
+          <div class="kpi-box"><div id="kpiWinRate" class="kpi-val">-</div><div class="kpi-lbl">Win Rate Watchlist</div></div>
+        </div>
+        <button class="btn-mini" onclick="loadDashboard()">🔄 Actualiser depuis GitHub</button>
+        <div id="dashStatus" class="status"></div>
+      </div>
+
+      <div class="card">
+        <h2>📦 Positions en Stock & Signaux Sortie</h2>
+        <div id="inventoryList"><div style="color:#94a3b8;font-size:0.85rem;">Clique sur Actualiser pour charger ton stock.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const OWNER = "lucsavi3182";
+    const REPO = "mtg-tracker-bot";
+    const WORKFLOW = "trade_manager.yml";
+    const INITIAL_BUDGET = 200.0;
+    let selectedCardName = "";
+    let searchTimeout = null;
+    let bestOfferCache = null;
+
+    document.getElementById("ghToken").value = localStorage.getItem("mtg_gh_token") || "";
+    function saveToken() { localStorage.setItem("mtg_gh_token", document.getElementById("ghToken").value.trim()); }
+
+    function switchTab(tab) {
+      document.getElementById("viewTrade").style.display = tab === "trade" ? "block" : "none";
+      document.getElementById("viewDash").style.display = tab === "dash" ? "block" : "none";
+      document.getElementById("tabTrade").classList.toggle("active", tab === "trade");
+      document.getElementById("tabDash").classList.toggle("active", tab === "dash");
+      if (tab === "dash") loadDashboard();
+    }
+
+    function compareOffers() {
+      const q = parseInt(document.getElementById("cmpQty").value) || 1;
+      const frP = parseFloat(document.getElementById("frPrice").value);
+      const frS = parseFloat(document.getElementById("frShip").value) || 0;
+      const euP = parseFloat(document.getElementById("euPrice").value);
+      const euS = parseFloat(document.getElementById("euShip").value) || 0;
+      const out = document.getElementById("cmpOutput");
+      if (isNaN(frP) || isNaN(euP)) { out.style.display = "none"; return; }
+
+      const frUnit = frP + (frS / q);
+      const euUnit = euP + (euS / q);
+      const diffTotal = Math.abs((frUnit - euUnit) * q).toFixed(2);
+      if (frUnit <= euUnit) {
+        bestOfferCache = { qty: q, price: frP, ship: frS };
+        out.innerHTML = `🇫🇷 <strong>France gagnante : ${frUnit.toFixed(2)}€/u</strong> vs UE ${euUnit.toFixed(2)}€/u (Économie : <strong>${diffTotal}€</strong>)`;
+      } else {
+        bestOfferCache = { qty: q, price: euP, ship: euS };
+        out.innerHTML = `🇪🇺 <strong>Étranger gagnant : ${euUnit.toFixed(2)}€/u</strong> vs FR ${frUnit.toFixed(2)}€/u (Économie : <strong>${diffTotal}€</strong>)`;
+      }
+      out.style.display = "block";
+    }
+
+    function applyBestOffer() {
+      if (!bestOfferCache) return;
+      document.getElementById("actionType").value = "ACHAT";
+      updateActionStyle();
+      document.getElementById("qty").value = bestOfferCache.qty;
+      document.getElementById("priceEur").value = bestOfferCache.price.toFixed(2);
+      document.getElementById("shippingEur").value = bestOfferCache.ship.toFixed(2);
+    }
+
+    function updateActionStyle() {
+      const act = document.getElementById("actionType").value;
+      const btn = document.getElementById("submitBtn");
+      const ship = document.getElementById("shippingEur");
+      if (act === "ACHAT") {
+        btn.textContent = "Enregistrer l'ACHAT"; btn.classList.remove("btn-sell"); ship.value = "2.40";
+      } else {
+        btn.textContent = "Enregistrer la VENTE"; btn.classList.add("btn-sell"); ship.value = "0.25";
+      }
+    }
+
+    function searchCards(q) {
+      clearTimeout(searchTimeout);
+      const box = document.getElementById("suggestions");
+      if (q.trim().length < 3) { box.style.display = "none"; return; }
+      searchTimeout = setTimeout(async () => {
+        const res = await fetch(`https://api.scryfall.com/cards/autocomplete?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        box.innerHTML = "";
+        (data.data || []).slice(0, 8).forEach(name => {
+          const div = document.createElement("div");
+          div.textContent = name;
+          div.onclick = () => selectCard(name);
+          box.appendChild(div);
+        });
+        box.style.display = box.children.length ? "block" : "none";
+      }, 250);
+    }
+
+    async function selectCard(name) {
+      selectedCardName = name;
+      document.getElementById("cardSearch").value = name;
+      document.getElementById("suggestions").style.display = "none";
+      const setSelect = document.getElementById("setSelect");
+      setSelect.innerHTML = "<option>Chargement...</option>";
+      const res = await fetch(`https://api.scryfall.com/cards/search?q=!"${encodeURIComponent(name)}"+game:paper&unique=prints`);
+      const data = await res.json();
+      setSelect.innerHTML = "";
+      (data.data || []).forEach(print => {
+        const opt = document.createElement("option");
+        opt.value = print.set.toUpperCase();
+        const eur = print.prices?.eur ? ` (~${print.prices.eur}€)` : "";
+        opt.textContent = `[${print.set.toUpperCase()}] ${print.set_name} (${print.released_at})${eur}`;
+        setSelect.appendChild(opt);
+      });
+    }
+
+    async function submitTrade() {
+      const token = document.getElementById("ghToken").value.trim();
+      const status = document.getElementById("status");
+      if (!token) { status.textContent = "❌ Renseigne ton Token GitHub en haut."; return; }
+      if (!selectedCardName) { status.textContent = "❌ Sélectionne une carte."; return; }
+      const price = document.getElementById("priceEur").value;
+      if (!price || parseFloat(price) <= 0) { status.textContent = "❌ Prix invalide."; return; }
+
+      status.textContent = "⏳ Envoi vers GitHub Actions...";
+      const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json", "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ref: "main",
+          inputs: {
+            action: document.getElementById("actionType").value,
+            card_name: selectedCardName,
+            set_code: document.getElementById("setSelect").value,
+            quantity: document.getElementById("qty").value,
+            price_eur: price,
+            shipping_eur: document.getElementById("shippingEur").value
+          }
+        })
+      });
+      status.textContent = res.status === 204 ? "✅ Envoyé ! Confirmation ntfy dans ~25s." : `❌ Erreur GitHub (${res.status})`;
+    }
+
+    async function fetchGithubCsv(path, token) {
+      const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${path}`, {
+        headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github.raw+json" }
+      });
+      if (!res.ok) return [];
+      const text = await res.text();
+      return text.replace(/^\uFEFF/, "").trim().split(/\r?\n/).slice(1).map(l => l.split(";"));
+    }
+
+    async function loadDashboard() {
+      const token = document.getElementById("ghToken").value.trim();
+      const dStatus = document.getElementById("dashStatus");
+      if (!token) { dStatus.textContent = "❌ Token GitHub requis."; return; }
+      dStatus.textContent = "⏳ Chargement des rapports CSV...";
+
+      const [invRows, watchRows] = await Promise.all([
+        fetchGithubCsv("inventory_report.csv", token),
+        fetchGithubCsv("watchlist_report.csv", token)
+      ]);
+
+      let engaged = 0, realizedProfit = 0;
+      const listDiv = document.getElementById("inventoryList");
+      listDiv.innerHTML = "";
+
+      invRows.forEach(r => {
+        if (r.length < 14) return;
+        const [id, bDate, name, scode, qty, buyU, buyS, totCost, targetU, currEu, soldU, sellFees, sDate, status] = r;
+        const cost = parseFloat(totCost) || 0;
+        const q = parseInt(qty) || 1;
+        if (status === "SOLD") {
+          const rev = ((parseFloat(soldU) || 0) * q * 0.95) - (parseFloat(sellFees) || 0);
+          realizedProfit += (rev - cost);
+        } else {
+          engaged += cost;
+          const badge = status === "LET_IT_RUN" ? "🚀 LAISSER COURIR" : (status === "TAKE_PROFIT" ? "💰 PRENDRE PROFIT" : (status === "URGENT_SELL" ? "🚨 VENDRE" : "⏳ EN COURS"));
+          const div = document.createElement("div");
+          div.className = "pos-item";
+          div.innerHTML = `<strong>${q}x ${name} [${scode}]</strong> — ${badge}<br/>Coût total: ${cost.toFixed(2)}€ | Actuel EU: <strong>${currEu}€/u</strong> (Seuil: ${targetU}€)`;
+          listDiv.appendChild(div);
+        }
+      });
+
+      if (!listDiv.children.length) listDiv.innerHTML = "<div style='color:#94a3b8;font-size:0.85rem;'>Aucune position ouverte en stock.</div>";
+
+      const cash = INITIAL_BUDGET + realizedProfit - engaged;
+      document.getElementById("kpiCash").textContent = `${cash.toFixed(2)} €`;
+      document.getElementById("kpiEngaged").textContent = `${engaged.toFixed(2)} €`;
+      document.getElementById("kpiProfit").textContent = `${realizedProfit >= 0 ? "+" : ""}${realizedProfit.toFixed(2)} €`;
+
+      const wins = watchRows.filter(r => r[4] === "CONFIRMED_SPIKE").length;
+      const fails = watchRows.filter(r => r[4] === "FAILED").length;
+      const wr = (wins + fails) > 0 ? `${((wins / (wins + fails)) * 100).toFixed(1)}% (${wins}W/${fails}L)` : "En cours";
+      document.getElementById("kpiWinRate").textContent = wr;
+      dStatus.textContent = "✅ Données à jour.";
+    }
+  </script>
+</body>
+</html>
