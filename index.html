@@ -25,7 +25,12 @@
     .kpi-val { font-size: 1.25rem; font-weight: 800; color: #f8fafc; }
     .kpi-lbl { font-size: 0.75rem; color: #94a3b8; margin-top: 4px; }
     .pos-item { background: #0f172a; padding: 10px; border-radius: 8px; margin-bottom: 8px; border-left: 3px solid #38bdf8; font-size: 0.85rem; }
-    .btn { background: #10b981; color: #052e16; font-weight: 700; border: none; margin-top: 16px; cursor: pointer; }
+    .basket-box { background: #0f172a; border: 1px dashed #38bdf8; border-radius: 10px; padding: 10px; margin-top: 14px; }
+    .basket-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #1e293b; font-size: 0.85rem; }
+    .basket-row:last-child { border-bottom: none; }
+    .del-btn { background: #ef4444; color: #fff; border: none; border-radius: 6px; padding: 3px 8px; cursor: pointer; font-weight: 700; }
+    .btn { background: #10b981; color: #052e16; font-weight: 700; border: none; margin-top: 14px; cursor: pointer; }
+    .btn-add { background: #38bdf8; color: #0f172a; font-weight: 700; border: none; margin-top: 12px; cursor: pointer; }
     .btn-sell { background: #f59e0b; color: #451a03; }
     .btn-mini { background: #334155; color: #f8fafc; font-size: 0.82rem; padding: 8px; margin-top: 8px; border: none; cursor: pointer; width: 100%; border-radius: 8px; }
     .status { margin-top: 12px; font-size: 0.88rem; text-align: center; color: #38bdf8; }
@@ -40,16 +45,16 @@
     </div>
 
     <div class="tabs">
-      <button id="tabTrade" class="tab-btn active" onclick="switchTab('trade')">🃏 Saisie Trade</button>
+      <button id="tabTrade" class="tab-btn active" onclick="switchTab('trade')">🃏 Saisie Commande</button>
       <button id="tabDash" class="tab-btn" onclick="switchTab('dash')">📊 Dashboard P&L</button>
     </div>
 
-    <!-- ONGLET 1 : SAISIE & COMPARATEUR -->
+    <!-- ONGLET 1 : SAISIE MULTI-CARTES & COMPARATEUR -->
     <div id="viewTrade">
       <div class="card">
         <h2>⚖️ Comparateur Coût Rendu (FR vs UE)</h2>
         <div class="row">
-          <div><label>Qté visée</label><input type="number" id="cmpQty" value="4" min="1" oninput="compareOffers()" /></div>
+          <div><label>Qté totale</label><input type="number" id="cmpQty" value="4" min="1" oninput="compareOffers()" /></div>
           <div><label>Prix FR (€/u)</label><input type="number" id="frPrice" step="0.01" placeholder="6.00" oninput="compareOffers()" /></div>
           <div><label>Port FR (€)</label><input type="number" id="frShip" step="0.01" value="1.90" oninput="compareOffers()" /></div>
         </div>
@@ -62,15 +67,15 @@
       </div>
 
       <div class="card">
-        <h1>🃏 Enregistrer un Mouvement</h1>
-        <label>Opération</label>
+        <h1>🃏 Commande / Lot Multi-Cartes</h1>
+        <label>Type de commande</label>
         <select id="actionType" onchange="updateActionStyle()">
           <option value="ACHAT">🟢 ACHAT (Entrée en stock)</option>
           <option value="VENTE">💶 VENTE (Sortie de stock)</option>
         </select>
 
-        <label>Rechercher la carte (3 lettres min.)</label>
-        <input type="text" id="cardSearch" placeholder="Ex: Fable of the Mirror..." autocomplete="off" oninput="searchCards(this.value)" />
+        <label>1. Rechercher une carte (3 lettres min.)</label>
+        <input type="text" id="cardSearch" placeholder="Ex: Exploration, Chrome Mox..." autocomplete="off" oninput="searchCards(this.value)" />
         <div id="suggestions" class="suggestions" style="display:none;"></div>
 
         <label>Extension exacte</label>
@@ -81,10 +86,18 @@
           <div><label>Prix unitaire (€)</label><input type="number" id="priceEur" step="0.01" placeholder="2.50" /></div>
         </div>
 
-        <label>Frais de port totaux commande (€)</label>
-        <input type="number" id="shippingEur" step="0.01" value="2.40" />
+        <button class="btn-add action" onclick="addToBasket()">➕ Ajouter cette carte à la commande</button>
 
-        <button id="submitBtn" class="btn action" onclick="submitTrade()">Enregistrer l'ACHAT</button>
+        <!-- PANIER DE LA COMMANDE -->
+        <div class="basket-box">
+          <div style="font-size:0.85rem;font-weight:700;color:#38bdf8;margin-bottom:6px;">📦 Contenu de la commande (<span id="basketCount">0</span> carte(s)) :</div>
+          <div id="basketList" style="font-size:0.82rem;color:#94a3b8;">Aucune carte ajoutée. Ajoute 1 ou plusieurs cartes ci-dessus.</div>
+        </div>
+
+        <label>2. Frais de port totaux de toute la commande (€)</label>
+        <input type="number" id="shippingEur" step="0.01" value="2.40" oninput="renderBasket()" />
+
+        <button id="submitBtn" class="btn action" onclick="submitOrder()">Valider l'ACHAT complet</button>
         <div id="status" class="status"></div>
       </div>
     </div>
@@ -118,6 +131,7 @@
     let selectedCardName = "";
     let searchTimeout = null;
     let bestOfferCache = null;
+    let orderBasket = [];
 
     document.getElementById("ghToken").value = localStorage.getItem("mtg_gh_token") || "";
     function saveToken() { localStorage.setItem("mtg_gh_token", document.getElementById("ghToken").value.trim()); }
@@ -166,10 +180,11 @@
       const btn = document.getElementById("submitBtn");
       const ship = document.getElementById("shippingEur");
       if (act === "ACHAT") {
-        btn.textContent = "Enregistrer l'ACHAT"; btn.classList.remove("btn-sell"); ship.value = "2.40";
+        btn.textContent = "Valider l'ACHAT complet"; btn.classList.remove("btn-sell"); ship.value = "2.40";
       } else {
-        btn.textContent = "Enregistrer la VENTE"; btn.classList.add("btn-sell"); ship.value = "0.25";
+        btn.textContent = "Valider la VENTE complète"; btn.classList.add("btn-sell"); ship.value = "0.25";
       }
+      renderBasket();
     }
 
     function searchCards(q) {
@@ -208,31 +223,101 @@
       });
     }
 
-    async function submitTrade() {
+    function addToBasket() {
+      const status = document.getElementById("status");
+      const name = selectedCardName || document.getElementById("cardSearch").value.trim();
+      const scode = document.getElementById("setSelect").value;
+      const qty = parseInt(document.getElementById("qty").value) || 0;
+      const price = parseFloat(document.getElementById("priceEur").value);
+
+      if (!name) { status.textContent = "❌ Choisis une carte d'abord."; return; }
+      if (qty <= 0 || isNaN(price) || price <= 0) { status.textContent = "❌ Quantité ou prix unitaire invalide."; return; }
+
+      orderBasket.push({ name, scode, qty, price });
+      selectedCardName = "";
+      document.getElementById("cardSearch").value = "";
+      document.getElementById("priceEur").value = "";
+      status.textContent = `➕ ${qty}x ${name} ajouté au panier.`;
+      renderBasket();
+    }
+
+    function removeFromBasket(idx) {
+      orderBasket.splice(idx, 1);
+      renderBasket();
+    }
+
+    function renderBasket() {
+      const list = document.getElementById("basketList");
+      const totalCards = orderBasket.reduce((s, item) => s + item.qty, 0);
+      const totalShip = parseFloat(document.getElementById("shippingEur").value) || 0;
+      document.getElementById("basketCount").textContent = totalCards;
+
+      if (!orderBasket.length) {
+        list.innerHTML = "Aucune carte ajoutée. Ajoute 1 ou plusieurs cartes ci-dessus.";
+        return;
+      }
+
+      const shipPerCard = totalCards > 0 ? (totalShip / totalCards) : 0;
+      list.innerHTML = "";
+      orderBasket.forEach((item, idx) => {
+        const allocatedShip = (shipPerCard * item.qty).toFixed(2);
+        const div = document.createElement("div");
+        div.className = "basket-row";
+        div.innerHTML = `<span><strong>${item.qty}x ${item.name}</strong> [${item.scode}] @ ${item.price.toFixed(2)}€ <em style="color:#94a3b8;">(+${allocatedShip}€ port)</em></span>
+                         <button class="del-btn" onclick="removeFromBasket(${idx})">✕</button>`;
+        list.appendChild(div);
+      });
+    }
+
+    async function submitOrder() {
       const token = document.getElementById("ghToken").value.trim();
       const status = document.getElementById("status");
       if (!token) { status.textContent = "❌ Renseigne ton Token GitHub en haut."; return; }
-      if (!selectedCardName) { status.textContent = "❌ Sélectionne une carte."; return; }
-      const price = document.getElementById("priceEur").value;
-      if (!price || parseFloat(price) <= 0) { status.textContent = "❌ Prix invalide."; return; }
 
-      status.textContent = "⏳ Envoi vers GitHub Actions...";
-      const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
-        method: "POST",
-        headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json", "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ref: "main",
-          inputs: {
-            action: document.getElementById("actionType").value,
-            card_name: selectedCardName,
-            set_code: document.getElementById("setSelect").value,
-            quantity: document.getElementById("qty").value,
-            price_eur: price,
-            shipping_eur: document.getElementById("shippingEur").value
-          }
-        })
-      });
-      status.textContent = res.status === 204 ? "✅ Envoyé ! Confirmation ntfy dans ~25s." : `❌ Erreur GitHub (${res.status})`;
+      // Si l'utilisateur n'a pas cliqué sur "+ Ajouter" mais a rempli les champs pour 1 seule carte, on l'ajoute automatiquement
+      if (!orderBasket.length) {
+        const directName = selectedCardName || document.getElementById("cardSearch").value.trim();
+        const directPrice = parseFloat(document.getElementById("priceEur").value);
+        if (directName && directPrice > 0) addToBasket();
+      }
+
+      if (!orderBasket.length) { status.textContent = "❌ Le panier de commande est vide."; return; }
+
+      const totalCards = orderBasket.reduce((s, item) => s + item.qty, 0);
+      const totalShip = parseFloat(document.getElementById("shippingEur").value) || 0;
+      const shipPerCard = totalShip / totalCards;
+      const act = document.getElementById("actionType").value;
+
+      status.textContent = `⏳ Envoi de ${orderBasket.length} ligne(s) vers GitHub Actions...`;
+
+      for (let i = 0; i < orderBasket.length; i++) {
+        const item = orderBasket[i];
+        const allocatedShip = (shipPerCard * item.qty).toFixed(2);
+        const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
+          method: "POST",
+          headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json", "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ref: "main",
+            inputs: {
+              action: act,
+              card_name: item.name,
+              set_code: item.scode,
+              quantity: String(item.qty),
+              price_eur: item.price.toFixed(2),
+              shipping_eur: allocatedShip
+            }
+          })
+        });
+        if (res.status !== 204) {
+          status.textContent = `❌ Erreur GitHub (${res.status}) sur ${item.name}.`;
+          return;
+        }
+        if (i < orderBasket.length - 1) await new Promise(r => setTimeout(r, 1500));
+      }
+
+      orderBasket = [];
+      renderBasket();
+      status.textContent = "✅ Commande complète envoyée ! Confirmation ntfy dans ~25s.";
     }
 
     async function fetchGithubCsv(path, token) {
