@@ -40,13 +40,14 @@
     .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
     .chip { background: #0f172a; border: 1px solid #334155; color: #38bdf8; padding: 5px 9px; border-radius: 99px; font-size: 0.76rem; cursor: pointer; }
     .bot-context { background: #0f172a; border-left: 3px solid #38bdf8; padding: 10px; border-radius: 8px; margin-top: 10px; font-size: 0.82rem; line-height: 1.45; color: #cbd5e1; }
-    .score-banner { background: #0f172a; border: 2px solid #334155; border-radius: 12px; padding: 14px; text-align: center; margin-top: 12px; }
+    .score-banner { background: #0f172a; border: 2px solid #334155; border-radius: 12px; padding: 14px; text-align: center; margin-top: 14px; }
     .score-num { font-size: 2.4rem; font-weight: 800; line-height: 1; }
     .verdict-badge { display: inline-block; margin-top: 8px; padding: 5px 12px; border-radius: 99px; font-size: 0.82rem; font-weight: 700; }
-    .bar-item { margin-top: 9px; }
-    .bar-lbl { display: flex; justify-content: space-between; font-size: 0.76rem; color: #cbd5e1; margin-bottom: 3px; }
-    .bar-bg { height: 6px; background: #0f172a; border-radius: 99px; overflow: hidden; }
+    .bar-item { background: #0f172a; border-radius: 10px; padding: 10px; margin-top: 10px; border: 1px solid #263349; }
+    .bar-lbl { display: flex; justify-content: space-between; font-size: 0.82rem; font-weight: 700; color: #f8fafc; margin-bottom: 5px; }
+    .bar-bg { height: 6px; background: #1e293b; border-radius: 99px; overflow: hidden; margin-bottom: 6px; }
     .bar-fg { height: 100%; background: #38bdf8; border-radius: 99px; transition: width 0.25s; }
+    .bar-desc { font-size: 0.77rem; color: #94a3b8; line-height: 1.35; }
   </style>
 </head>
 <body>
@@ -76,7 +77,7 @@
         <select id="scSetSelect" onchange="computeOpportunity()"><option value="">-- Choisis une carte --</option></select>
 
         <div id="scBotContext" class="bot-context">
-          Tape une carte pour croiser sa fiche Cardmarket avec les données US, Buylist CK et tournois de ton bot.
+          Tape une carte ou clique sur une pastille Watchlist pour croiser sa fiche Cardmarket avec les données US et tournois du bot.
         </div>
       </div>
 
@@ -96,10 +97,10 @@
           <div><label>Moy. 1 jour (€)</label><input type="number" step="0.01" id="scAvg1" value="1.53" inputmode="decimal" oninput="computeOpportunity()" /></div>
         </div>
 
-        <h2 style="margin-top:14px;">🛒 Ton offre repérée</h2>
+        <h2 style="margin-top:14px;">🛒 Ton panier repéré chez le vendeur</h2>
         <div class="row">
           <div><label>Quantité</label><input type="number" id="scQty" value="3" min="1" inputmode="numeric" oninput="computeOpportunity()" /></div>
-          <div><label>Prix unit. (€)</label><input type="number" step="0.01" id="scBuyUnit" value="2.62" inputmode="decimal" oninput="computeOpportunity()" /></div>
+          <div><label>Prix total cartes (€)</label><input type="number" step="0.01" id="scBuyTotal" value="7.85" inputmode="decimal" oninput="computeOpportunity()" /></div>
           <div><label>Port total (€)</label><input type="number" step="0.01" id="scBuyShip" value="1.82" inputmode="decimal" oninput="computeOpportunity()" /></div>
         </div>
 
@@ -113,24 +114,33 @@
         </div>
 
         <div class="bar-item">
-          <div class="bar-lbl"><span>1. Marge nette vs US / Buylist</span><strong id="b1Txt">0 / 30</strong></div>
+          <div class="bar-lbl"><span>💰 Gain potentiel (US vs ton panier)</span><strong id="b1Txt">0 / 30</strong></div>
           <div class="bar-bg"><div id="b1Fg" class="bar-fg" style="width:0%"></div></div>
+          <div id="b1Desc" class="bar-desc"></div>
         </div>
+
         <div class="bar-item">
-          <div class="bar-lbl"><span>2. Positionnement vs Tendance & Moy. 30j</span><strong id="b2Txt">0 / 25</strong></div>
+          <div class="bar-lbl"><span>📉 Bon prix par rapport à l'historique</span><strong id="b2Txt">0 / 25</strong></div>
           <div class="bar-bg"><div id="b2Fg" class="bar-fg" style="width:0%"></div></div>
+          <div id="b2Desc" class="bar-desc"></div>
         </div>
+
         <div class="bar-item">
-          <div class="bar-lbl"><span>3. Rareté de l'offre (Dispos CM)</span><strong id="b3Txt">0 / 20</strong></div>
+          <div class="bar-lbl"><span>📦 Quantité en vente sur Cardmarket</span><strong id="b3Txt">0 / 20</strong></div>
           <div class="bar-bg"><div id="b3Fg" class="bar-fg" style="width:0%"></div></div>
+          <div id="b3Desc" class="bar-desc"></div>
         </div>
+
         <div class="bar-item">
-          <div class="bar-lbl"><span>4. Risque dilution (Nb réimpressions)</span><strong id="b4Txt">0 / 10</strong></div>
+          <div class="bar-lbl"><span>🖨️ Nombre d'éditions existantes</span><strong id="b4Txt">0 / 10</strong></div>
           <div class="bar-bg"><div id="b4Fg" class="bar-fg" style="width:0%"></div></div>
+          <div id="b4Desc" class="bar-desc"></div>
         </div>
+
         <div class="bar-item">
-          <div class="bar-lbl"><span>5. Pression Compétitive (Tournois Bot)</span><strong id="b5Txt">0 / 15</strong></div>
+          <div class="bar-lbl"><span>🏆 Demande en tournoi (données Bot)</span><strong id="b5Txt">0 / 15</strong></div>
           <div class="bar-bg"><div id="b5Fg" class="bar-fg" style="width:0%"></div></div>
+          <div id="b5Desc" class="bar-desc"></div>
         </div>
 
         <button class="btn-add action" onclick="transferToOrder()">➡️ Transférer vers ma commande</button>
@@ -221,7 +231,6 @@
     let bestOfferCache = null;
     let orderBasket = [];
 
-    // Cache données du bot
     const botPrices = {};
     const botMeta = {};
 
@@ -347,9 +356,10 @@
         const avgC = (m && m.decks > 0) ? (m.copies / m.decks).toFixed(1) : "0";
         ctxEl.innerHTML = `<strong>${p.name} [${p.set}]</strong><br/>🇺🇸 US Market : <strong>${p.usMarket.toFixed(2)} $</strong> | Buylist CK : <strong>${p.ckBuylist.toFixed(2)} $</strong><br/>🏆 Méta Bot : <strong>${decks} decks</strong> (${avgC} copies/deck — ${fmts})`;
         if (autofillFromBot && p.euTrend > 0) {
+          const currentQty = Math.max(1, parseInt(document.getElementById("scQty").value || "1", 10));
           document.getElementById("scFrom").value = p.euLow.toFixed(2);
           document.getElementById("scTrend").value = p.euTrend.toFixed(2);
-          document.getElementById("scBuyUnit").value = p.euLow.toFixed(2);
+          document.getElementById("scBuyTotal").value = (p.euLow * currentQty).toFixed(2);
         }
       } else {
         ctxEl.textContent = "Carte absente du cache CSV du bot (calcul basé sur ta saisie Cardmarket + Scryfall).";
@@ -370,35 +380,91 @@
       const avg7 = parseFloat(document.getElementById("scAvg7").value) || cmTrend;
 
       const qty = Math.max(1, parseInt(document.getElementById("scQty").value || "1", 10));
-      const buyU = parseFloat(document.getElementById("scBuyUnit").value) || 0;
+      const buyTotal = parseFloat(document.getElementById("scBuyTotal").value) || 0;
       const buyS = parseFloat(document.getElementById("scBuyShip").value) || 0;
+      const buyU = buyTotal / qty;
 
-      const landed = buyU + (buyS / qty);
+      const landed = (buyTotal + buyS) / qty;
       const target = (landed * 1.50) / 0.95;
 
-      // 1. Marge vs US / Buylist (0 - 30)
+      // 1. Gain potentiel (US vs ton panier) (0 - 30)
       const usNetEur = (p.usMarket * 0.92 * 0.95) - (0.25 / qty);
       const usRoi = landed > 0 ? ((usNetEur - landed) / landed) * 100 : 0;
       let s1 = usRoi >= 80 ? 30 : (usRoi >= 50 ? 24 : (usRoi >= 30 ? 16 : (usRoi >= 10 ? 8 : 0)));
       if (p.ckBuylist * 0.92 >= landed) s1 = Math.min(30, s1 + 5);
+      const d1 = `Tu paies ${landed.toFixed(2)} €/u livré (moy. ${buyU.toFixed(2)} €) contre ${p.usMarket.toFixed(2)} $ aux US (${usRoi >= 0 ? "+" : ""}${Math.round(usRoi)} % de marge estimée).`;
 
-      // 2. Positionnement vs Tendance & Moy 30j (0 - 25)
+      // 2. Bon prix par rapport à l'historique (0 - 25)
       let s2 = 8;
-      if (cmTrend > 0 && landed <= cmTrend) s2 += 9;
-      else if (cmTrend > 0 && landed <= cmTrend * 1.15) s2 += 5;
-      if (avg30 > cmTrend * 1.10) s2 += 8;
-      else if (avg7 > cmTrend) s2 += 4;
+      let d2Price = "Prix au-dessus de la tendance actuelle";
+      if (cmTrend > 0 && buyU <= cmTrend) {
+        s2 += 9;
+        d2Price = `Tu achètes sous la tendance (${buyU.toFixed(2)} € vs ${cmTrend.toFixed(2)} €)`;
+      } else if (cmTrend > 0 && landed <= cmTrend * 1.20) {
+        s2 += 5;
+        d2Price = `Prix proche de la tendance (${cmTrend.toFixed(2)} €)`;
+      }
+      let d2Hist = "";
+      if (avg30 > cmTrend * 1.10) {
+        s2 += 8;
+        d2Hist = ` + la moyenne 30j est plus haute (${avg30.toFixed(2)} €), bon potentiel de rebond.`;
+      } else if (avg7 > cmTrend) {
+        s2 += 4;
+        d2Hist = ` + légère marge vers la moyenne 7j (${avg7.toFixed(2)} €).`;
+      } else {
+        d2Hist = ` (la carte est déjà proche de son pic sur 30j).`;
+      }
       s2 = Math.min(25, s2);
 
-      // 3. Rareté de l'offre (0 - 20)
-      let s3 = avail <= 350 ? 20 : (avail <= 650 ? 15 : (avail <= 1000 ? 10 : 5));
+      // 3. Quantité en vente sur Cardmarket (0 - 20)
+      let s3 = 5, d3 = "";
+      if (avail <= 350) {
+        s3 = 20;
+        d3 = `${avail} exemplaires seulement en Europe : offre très faible, le prix peut monter très vite.`;
+      } else if (avail <= 650) {
+        s3 = 15;
+        d3 = `${avail} exemplaires en vente : stock modéré, peut se vider vite si un deck perce.`;
+      } else if (avail <= 1000) {
+        s3 = 10;
+        d3 = `${avail} exemplaires disponibles : stock correct mais demande du volume pour monter.`;
+      } else {
+        s3 = 5;
+        d3 = `${avail} exemplaires disponibles : offre abondante, hausse plus lente en Europe.`;
+      }
 
-      // 4. Dilution réimpressions (0 - 10)
-      let s4 = reprints <= 2 ? 10 : (reprints <= 4 ? 7 : (reprints <= 6 ? 4 : 2));
+      // 4. Nombre d'éditions existantes (0 - 10)
+      let s4 = 2, d4 = "";
+      if (reprints <= 2) {
+        s4 = 10;
+        d4 = `${reprints} réimpression(s) : carte très peu rééditée, forte valeur de rareté.`;
+      } else if (reprints <= 4) {
+        s4 = 7;
+        d4 = `${reprints} réimpressions : offre assez contenue, bon maintien de la cote.`;
+      } else if (reprints <= 6) {
+        s4 = 4;
+        d4 = `${reprints} réimpressions : plusieurs versions existent, viser un prix de revente prudent.`;
+      } else {
+        s4 = 2;
+        d4 = `${reprints} réimpressions : carte très rééditée, plafond de hausse limité.`;
+      }
 
-      // 5. Pression compétitive (0 - 15)
-      let s5 = m.decks >= 3 ? 15 : (m.decks >= 1 ? 11 : 0);
-      if (m.decks > 0 && (m.copies / m.decks) >= 3.2) s5 = Math.min(15, s5 + 4);
+      // 5. Demande en tournoi (0 - 15)
+      let s5 = 0, d5 = "";
+      if (m.decks >= 3) {
+        s5 = 15;
+        d5 = `Très jouée (${m.decks} decks récents) : forte demande des joueurs, revente rapide.`;
+      } else if (m.decks >= 1) {
+        s5 = 11;
+        const avgC = (m.copies / m.decks).toFixed(1);
+        if (avgC >= 3.2) {
+          s5 = 15;
+          d5 = `Jouée en playset (${avgC} copies/deck) sur ${m.decks} deck(s) récent(s) : les acheteurs prennent par 4.`;
+        } else {
+          d5 = `Présente dans ${m.decks} deck(s) récent(s) (${avgC} copies/deck) : demande active.`;
+        }
+      } else {
+        d5 = "Aucun résultat détecté dans les tournois des 7 derniers jours.";
+      }
 
       const total = Math.round(s1 + s2 + s3 + s4 + s5);
       document.getElementById("scTotalVal").textContent = total;
@@ -418,20 +484,26 @@
         vEl.style.background = "rgba(239, 68, 68, 0.2)"; vEl.style.color = "#ef4444"; bEl.style.borderColor = "#ef4444";
       }
 
-      setBar("b1", s1, 30); setBar("b2", s2, 25); setBar("b3", s3, 20); setBar("b4", s4, 10); setBar("b5", s5, 15);
+      setBar("b1", s1, 30, d1);
+      setBar("b2", s2, 25, d2Price + d2Hist);
+      setBar("b3", s3, 20, d3);
+      setBar("b4", s4, 10, d4);
+      setBar("b5", s5, 15, d5);
     }
 
-    function setBar(id, val, max) {
+    function setBar(id, val, max, desc) {
       document.getElementById(`${id}Txt`).textContent = `${val} / ${max}`;
       document.getElementById(`${id}Fg`).style.width = `${(val / max) * 100}%`;
+      document.getElementById(`${id}Desc`).textContent = desc;
     }
 
     function transferToOrder() {
       const name = (scSelectedCardName || document.getElementById("scCardSearch").value || "").trim();
       const scode = document.getElementById("scSetSelect").value;
-      const qty = parseInt(document.getElementById("scQty").value) || 1;
-      const price = parseFloat(document.getElementById("scBuyUnit").value) || 0;
+      const qty = Math.max(1, parseInt(document.getElementById("scQty").value) || 1);
+      const buyTotal = parseFloat(document.getElementById("scBuyTotal").value) || 0;
       const ship = parseFloat(document.getElementById("scBuyShip").value) || 0;
+      const price = buyTotal / qty;
       if (!name || price <= 0) return;
 
       orderBasket.push({ name, scode, qty, price });
@@ -440,7 +512,7 @@
       document.getElementById("shippingEur").value = ship.toFixed(2);
       renderBasket();
       switchTab("trade");
-      document.getElementById("status").textContent = `✅ ${qty}x ${name} transféré depuis l'évaluateur !`;
+      document.getElementById("status").textContent = `✅ ${qty}x ${name} (moy. ${price.toFixed(2)}€/u) transféré dans la commande !`;
     }
 
     function compareOffers() {
