@@ -6,9 +6,9 @@
   <title>MTG Trading Cockpit</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 14px; }
-    .container { max-width: 480px; margin: 0 auto; }
-    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
-    .tab-btn { flex: 1; padding: 11px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #94a3b8; font-weight: 700; cursor: pointer; }
+    .container { max-width: 480px; margin: 0 auto; padding-bottom: 30px; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+    .tab-btn { flex: 1; padding: 10px 6px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #94a3b8; font-weight: 700; font-size: 0.84rem; cursor: pointer; }
     .tab-btn.active { background: #38bdf8; color: #0f172a; border-color: #38bdf8; }
     .card { background: #1e293b; border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
     h1 { font-size: 1.15rem; margin: 0 0 12px; color: #38bdf8; text-align: center; }
@@ -35,6 +35,18 @@
     .btn-mini { background: #334155; color: #f8fafc; font-size: 0.82rem; padding: 8px; margin-top: 8px; border: none; cursor: pointer; width: 100%; border-radius: 8px; }
     .status { margin-top: 12px; font-size: 0.88rem; text-align: center; color: #38bdf8; }
     .comp-result { background: #0f172a; border-left: 3px solid #10b981; padding: 10px; border-radius: 8px; margin-top: 10px; font-size: 0.85rem; }
+
+    /* Styles Onglet Score Opportunité */
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .chip { background: #0f172a; border: 1px solid #334155; color: #38bdf8; padding: 5px 9px; border-radius: 99px; font-size: 0.76rem; cursor: pointer; }
+    .bot-context { background: #0f172a; border-left: 3px solid #38bdf8; padding: 10px; border-radius: 8px; margin-top: 10px; font-size: 0.82rem; line-height: 1.45; color: #cbd5e1; }
+    .score-banner { background: #0f172a; border: 2px solid #334155; border-radius: 12px; padding: 14px; text-align: center; margin-top: 12px; }
+    .score-num { font-size: 2.4rem; font-weight: 800; line-height: 1; }
+    .verdict-badge { display: inline-block; margin-top: 8px; padding: 5px 12px; border-radius: 99px; font-size: 0.82rem; font-weight: 700; }
+    .bar-item { margin-top: 9px; }
+    .bar-lbl { display: flex; justify-content: space-between; font-size: 0.76rem; color: #cbd5e1; margin-bottom: 3px; }
+    .bar-bg { height: 6px; background: #0f172a; border-radius: 99px; overflow: hidden; }
+    .bar-fg { height: 100%; background: #38bdf8; border-radius: 99px; transition: width 0.25s; }
   </style>
 </head>
 <body>
@@ -45,12 +57,88 @@
     </div>
 
     <div class="tabs">
-      <button id="tabTrade" class="tab-btn active" onclick="switchTab('trade')">🃏 Saisie Commande</button>
-      <button id="tabDash" class="tab-btn" onclick="switchTab('dash')">📊 Dashboard P&L</button>
+      <button id="tabScore" class="tab-btn active" onclick="switchTab('score')">🎯 Score Achat</button>
+      <button id="tabTrade" class="tab-btn" onclick="switchTab('trade')">🃏 Commande</button>
+      <button id="tabDash" class="tab-btn" onclick="switchTab('dash')">📊 Dashboard</button>
     </div>
 
-    <!-- ONGLET 1 : SAISIE MULTI-CARTES & COMPARATEUR -->
-    <div id="viewTrade">
+    <!-- ONGLET 1 : ANALYSE & SCORE D'OPPORTUNITÉ CARDMARKET -->
+    <div id="viewScore">
+      <div class="card">
+        <h1>🎯 Évaluateur d'Opportunité Cardmarket</h1>
+        <div id="watchChips" class="chips"></div>
+
+        <label>Carte à analyser (autocomplétion Scryfall + Bot)</label>
+        <input type="text" id="scCardSearch" placeholder="Ex: Allosaurus Rider, Living End..." autocomplete="off" oninput="searchScoreCards(this.value)" />
+        <div id="scSuggestions" class="suggestions" style="display:none;"></div>
+
+        <label>Extension repérée</label>
+        <select id="scSetSelect" onchange="computeOpportunity()"><option value="">-- Choisis une carte --</option></select>
+
+        <div id="scBotContext" class="bot-context">
+          Tape une carte pour croiser sa fiche Cardmarket avec les données US, Buylist CK et tournois de ton bot.
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>📋 Chiffres lus sur la fiche Cardmarket</h2>
+        <div class="row">
+          <div><label>Articles disponibles</label><input type="number" id="scAvail" value="577" inputmode="numeric" oninput="computeOpportunity()" /></div>
+          <div><label>Nb réimpressions</label><input type="number" id="scReprints" value="4" inputmode="numeric" oninput="computeOpportunity()" /></div>
+        </div>
+        <div class="row">
+          <div><label>De (Plancher €)</label><input type="number" step="0.01" id="scFrom" value="2.20" inputmode="decimal" oninput="computeOpportunity()" /></div>
+          <div><label>Tendance des prix (€)</label><input type="number" step="0.01" id="scTrend" value="2.67" inputmode="decimal" oninput="computeOpportunity()" /></div>
+        </div>
+        <div class="row">
+          <div><label>Moy. 30 jours (€)</label><input type="number" step="0.01" id="scAvg30" value="3.13" inputmode="decimal" oninput="computeOpportunity()" /></div>
+          <div><label>Moy. 7 jours (€)</label><input type="number" step="0.01" id="scAvg7" value="2.81" inputmode="decimal" oninput="computeOpportunity()" /></div>
+          <div><label>Moy. 1 jour (€)</label><input type="number" step="0.01" id="scAvg1" value="1.53" inputmode="decimal" oninput="computeOpportunity()" /></div>
+        </div>
+
+        <h2 style="margin-top:14px;">🛒 Ton offre repérée</h2>
+        <div class="row">
+          <div><label>Quantité</label><input type="number" id="scQty" value="3" min="1" inputmode="numeric" oninput="computeOpportunity()" /></div>
+          <div><label>Prix unit. (€)</label><input type="number" step="0.01" id="scBuyUnit" value="2.62" inputmode="decimal" oninput="computeOpportunity()" /></div>
+          <div><label>Port total (€)</label><input type="number" step="0.01" id="scBuyShip" value="1.82" inputmode="decimal" oninput="computeOpportunity()" /></div>
+        </div>
+
+        <div id="scBanner" class="score-banner">
+          <div class="score-num"><span id="scTotalVal">--</span><span style="font-size:1rem;color:#94a3b8;"> / 100</span></div>
+          <div id="scVerdict" class="verdict-badge">En attente de calcul</div>
+          <div class="kpi-grid" style="margin-top:12px;margin-bottom:0;">
+            <div class="kpi-box" style="padding:8px;"><div id="scLanded" class="kpi-val" style="font-size:1.05rem;">-- €</div><div class="kpi-lbl">Coût livré / carte</div></div>
+            <div class="kpi-box" style="padding:8px;"><div id="scTarget" class="kpi-val" style="font-size:1.05rem;color:#10b981;">-- €</div><div class="kpi-lbl">Objectif vente +50%</div></div>
+          </div>
+        </div>
+
+        <div class="bar-item">
+          <div class="bar-lbl"><span>1. Marge nette vs US / Buylist</span><strong id="b1Txt">0 / 30</strong></div>
+          <div class="bar-bg"><div id="b1Fg" class="bar-fg" style="width:0%"></div></div>
+        </div>
+        <div class="bar-item">
+          <div class="bar-lbl"><span>2. Positionnement vs Tendance & Moy. 30j</span><strong id="b2Txt">0 / 25</strong></div>
+          <div class="bar-bg"><div id="b2Fg" class="bar-fg" style="width:0%"></div></div>
+        </div>
+        <div class="bar-item">
+          <div class="bar-lbl"><span>3. Rareté de l'offre (Dispos CM)</span><strong id="b3Txt">0 / 20</strong></div>
+          <div class="bar-bg"><div id="b3Fg" class="bar-fg" style="width:0%"></div></div>
+        </div>
+        <div class="bar-item">
+          <div class="bar-lbl"><span>4. Risque dilution (Nb réimpressions)</span><strong id="b4Txt">0 / 10</strong></div>
+          <div class="bar-bg"><div id="b4Fg" class="bar-fg" style="width:0%"></div></div>
+        </div>
+        <div class="bar-item">
+          <div class="bar-lbl"><span>5. Pression Compétitive (Tournois Bot)</span><strong id="b5Txt">0 / 15</strong></div>
+          <div class="bar-bg"><div id="b5Fg" class="bar-fg" style="width:0%"></div></div>
+        </div>
+
+        <button class="btn-add action" onclick="transferToOrder()">➡️ Transférer vers ma commande</button>
+      </div>
+    </div>
+
+    <!-- ONGLET 2 : SAISIE MULTI-CARTES & COMPARATEUR -->
+    <div id="viewTrade" style="display:none;">
       <div class="card">
         <h2>⚖️ Comparateur Coût Rendu (FR vs UE)</h2>
         <div class="row">
@@ -88,7 +176,6 @@
 
         <button class="btn-add action" onclick="addToBasket()">➕ Ajouter cette carte à la commande</button>
 
-        <!-- PANIER DE LA COMMANDE -->
         <div class="basket-box">
           <div style="font-size:0.85rem;font-weight:700;color:#38bdf8;margin-bottom:6px;">📦 Contenu de la commande (<span id="basketCount">0</span> carte(s)) :</div>
           <div id="basketList" style="font-size:0.82rem;color:#94a3b8;">Aucune carte ajoutée. Ajoute 1 ou plusieurs cartes ci-dessus.</div>
@@ -102,7 +189,7 @@
       </div>
     </div>
 
-    <!-- ONGLET 2 : DASHBOARD P&L & CAPITAL -->
+    <!-- ONGLET 3 : DASHBOARD P&L & CAPITAL -->
     <div id="viewDash" style="display:none;">
       <div class="card">
         <h1>📊 Pilotage Capital (Budget 200 €)</h1>
@@ -129,19 +216,231 @@
     const WORKFLOW = "trade_manager.yml";
     const INITIAL_BUDGET = 200.0;
     let selectedCardName = "";
+    let scSelectedCardName = "Allosaurus Rider";
     let searchTimeout = null;
     let bestOfferCache = null;
     let orderBasket = [];
 
+    // Cache données du bot
+    const botPrices = {};
+    const botMeta = {};
+
     document.getElementById("ghToken").value = localStorage.getItem("mtg_gh_token") || "";
-    function saveToken() { localStorage.setItem("mtg_gh_token", document.getElementById("ghToken").value.trim()); }
+    function saveToken() {
+      localStorage.setItem("mtg_gh_token", document.getElementById("ghToken").value.trim());
+      loadBotCache();
+    }
 
     function switchTab(tab) {
+      document.getElementById("viewScore").style.display = tab === "score" ? "block" : "none";
       document.getElementById("viewTrade").style.display = tab === "trade" ? "block" : "none";
       document.getElementById("viewDash").style.display = tab === "dash" ? "block" : "none";
+      document.getElementById("tabScore").classList.toggle("active", tab === "score");
       document.getElementById("tabTrade").classList.toggle("active", tab === "trade");
       document.getElementById("tabDash").classList.toggle("active", tab === "dash");
       if (tab === "dash") loadDashboard();
+    }
+
+    async function fetchGithubCsv(path, token) {
+      const headers = token ? { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github.raw+json" } : {};
+      const url = token
+        ? `https://api.github.com/repos/${OWNER}/${REPO}/contents/${path}`
+        : `https://raw.githubusercontent.com/${OWNER}/${REPO}/main/${path}?t=${Date.now()}`;
+      const res = await fetch(url, { headers });
+      if (!res.ok) return [];
+      const text = await res.text();
+      return text.replace(/^\uFEFF/, "").trim().split(/\r?\n/).slice(1).map(l => l.split(";"));
+    }
+
+    async function loadBotCache() {
+      const token = document.getElementById("ghToken").value.trim();
+      const [pRows, mRows, wRows] = await Promise.all([
+        fetchGithubCsv("prices_history.csv", token),
+        fetchGithubCsv("meta_tournaments.csv", token),
+        fetchGithubCsv("watchlist_report.csv", token)
+      ]);
+
+      pRows.forEach(r => {
+        if (r.length < 9) return;
+        const key = (r[1] || "").toLowerCase();
+        if (key && !botPrices[key]) {
+          botPrices[key] = {
+            name: r[1], set: r[2],
+            euLow: parseFloat(r[4]) || 0,
+            euTrend: parseFloat(r[5]) || 0,
+            usMarket: parseFloat(r[6]) || 0,
+            ckBuylist: parseFloat(r[7]) || 0,
+            tix: parseFloat(r[8]) || 0
+          };
+        }
+      });
+
+      mRows.forEach(r => {
+        if (r.length < 7) return;
+        const key = (r[4] || "").toLowerCase();
+        if (!key) return;
+        if (!botMeta[key]) botMeta[key] = { decks: 0, copies: 0, formats: new Set() };
+        botMeta[key].decks += parseInt(r[6] || "1", 10);
+        botMeta[key].copies += parseInt(r[5] || "1", 10);
+        if (r[2]) botMeta[key].formats.add(r[2]);
+      });
+
+      const chipsDiv = document.getElementById("watchChips");
+      chipsDiv.innerHTML = "";
+      wRows.slice(0, 6).forEach(r => {
+        if (!r[1]) return;
+        const btn = document.createElement("button");
+        btn.className = "chip";
+        btn.textContent = `⚡ ${r[1]}`;
+        btn.onclick = () => selectScoreCard(r[1], true);
+        chipsDiv.appendChild(btn);
+      });
+      computeOpportunity();
+    }
+
+    function searchScoreCards(q) {
+      clearTimeout(searchTimeout);
+      const box = document.getElementById("scSuggestions");
+      if (q.trim().length < 3) { box.style.display = "none"; return; }
+      searchTimeout = setTimeout(async () => {
+        const res = await fetch(`https://api.scryfall.com/cards/autocomplete?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        box.innerHTML = "";
+        (data.data || []).slice(0, 8).forEach(name => {
+          const div = document.createElement("div");
+          div.textContent = name;
+          div.onclick = () => selectScoreCard(name, false);
+          box.appendChild(div);
+        });
+        box.style.display = box.children.length ? "block" : "none";
+      }, 250);
+    }
+
+    async function selectScoreCard(name, autofillFromBot) {
+      scSelectedCardName = name;
+      document.getElementById("scCardSearch").value = name;
+      document.getElementById("scSuggestions").style.display = "none";
+
+      const setSelect = document.getElementById("scSetSelect");
+      setSelect.innerHTML = "<option>Chargement...</option>";
+      const res = await fetch(`https://api.scryfall.com/cards/search?q=!"${encodeURIComponent(name)}"+game:paper&unique=prints`);
+      const data = await res.json();
+      const prints = data.data || [];
+      setSelect.innerHTML = "";
+      prints.forEach(print => {
+        const opt = document.createElement("option");
+        opt.value = print.set.toUpperCase();
+        opt.textContent = `[${print.set.toUpperCase()}] ${print.set_name} (${print.released_at})`;
+        setSelect.appendChild(opt);
+      });
+      if (prints.length > 0) {
+        document.getElementById("scReprints").value = Math.max(0, prints.length - 1);
+      }
+
+      const key = name.toLowerCase();
+      const p = botPrices[key];
+      const m = botMeta[key];
+      const ctxEl = document.getElementById("scBotContext");
+      if (p) {
+        const fmts = m ? Array.from(m.formats).join(", ") : "Aucun tournoi récent";
+        const decks = m ? m.decks : 0;
+        const avgC = (m && m.decks > 0) ? (m.copies / m.decks).toFixed(1) : "0";
+        ctxEl.innerHTML = `<strong>${p.name} [${p.set}]</strong><br/>🇺🇸 US Market : <strong>${p.usMarket.toFixed(2)} $</strong> | Buylist CK : <strong>${p.ckBuylist.toFixed(2)} $</strong><br/>🏆 Méta Bot : <strong>${decks} decks</strong> (${avgC} copies/deck — ${fmts})`;
+        if (autofillFromBot && p.euTrend > 0) {
+          document.getElementById("scFrom").value = p.euLow.toFixed(2);
+          document.getElementById("scTrend").value = p.euTrend.toFixed(2);
+          document.getElementById("scBuyUnit").value = p.euLow.toFixed(2);
+        }
+      } else {
+        ctxEl.textContent = "Carte absente du cache CSV du bot (calcul basé sur ta saisie Cardmarket + Scryfall).";
+      }
+      computeOpportunity();
+    }
+
+    function computeOpportunity() {
+      const name = (scSelectedCardName || document.getElementById("scCardSearch").value || "Allosaurus Rider").trim();
+      const key = name.toLowerCase();
+      const p = botPrices[key] || { usMarket: 6.19, ckBuylist: 3.10 };
+      const m = botMeta[key] || { decks: 1, copies: 4 };
+
+      const avail = parseFloat(document.getElementById("scAvail").value) || 500;
+      const reprints = parseFloat(document.getElementById("scReprints").value) || 0;
+      const cmTrend = parseFloat(document.getElementById("scTrend").value) || 0;
+      const avg30 = parseFloat(document.getElementById("scAvg30").value) || cmTrend;
+      const avg7 = parseFloat(document.getElementById("scAvg7").value) || cmTrend;
+
+      const qty = Math.max(1, parseInt(document.getElementById("scQty").value || "1", 10));
+      const buyU = parseFloat(document.getElementById("scBuyUnit").value) || 0;
+      const buyS = parseFloat(document.getElementById("scBuyShip").value) || 0;
+
+      const landed = buyU + (buyS / qty);
+      const target = (landed * 1.50) / 0.95;
+
+      // 1. Marge vs US / Buylist (0 - 30)
+      const usNetEur = (p.usMarket * 0.92 * 0.95) - (0.25 / qty);
+      const usRoi = landed > 0 ? ((usNetEur - landed) / landed) * 100 : 0;
+      let s1 = usRoi >= 80 ? 30 : (usRoi >= 50 ? 24 : (usRoi >= 30 ? 16 : (usRoi >= 10 ? 8 : 0)));
+      if (p.ckBuylist * 0.92 >= landed) s1 = Math.min(30, s1 + 5);
+
+      // 2. Positionnement vs Tendance & Moy 30j (0 - 25)
+      let s2 = 8;
+      if (cmTrend > 0 && landed <= cmTrend) s2 += 9;
+      else if (cmTrend > 0 && landed <= cmTrend * 1.15) s2 += 5;
+      if (avg30 > cmTrend * 1.10) s2 += 8;
+      else if (avg7 > cmTrend) s2 += 4;
+      s2 = Math.min(25, s2);
+
+      // 3. Rareté de l'offre (0 - 20)
+      let s3 = avail <= 350 ? 20 : (avail <= 650 ? 15 : (avail <= 1000 ? 10 : 5));
+
+      // 4. Dilution réimpressions (0 - 10)
+      let s4 = reprints <= 2 ? 10 : (reprints <= 4 ? 7 : (reprints <= 6 ? 4 : 2));
+
+      // 5. Pression compétitive (0 - 15)
+      let s5 = m.decks >= 3 ? 15 : (m.decks >= 1 ? 11 : 0);
+      if (m.decks > 0 && (m.copies / m.decks) >= 3.2) s5 = Math.min(15, s5 + 4);
+
+      const total = Math.round(s1 + s2 + s3 + s4 + s5);
+      document.getElementById("scTotalVal").textContent = total;
+      document.getElementById("scLanded").textContent = `${landed.toFixed(2)} €`;
+      document.getElementById("scTarget").textContent = `${target.toFixed(2)} €`;
+
+      const vEl = document.getElementById("scVerdict");
+      const bEl = document.getElementById("scBanner");
+      if (total >= 70) {
+        vEl.textContent = "🟢 FORTE OPPORTUNITÉ — Acheter en lot";
+        vEl.style.background = "rgba(16, 185, 129, 0.2)"; vEl.style.color = "#10b981"; bEl.style.borderColor = "#10b981";
+      } else if (total >= 50) {
+        vEl.textContent = "🟡 CORRECT — Grouper pour amortir le port";
+        vEl.style.background = "rgba(245, 158, 11, 0.2)"; vEl.style.color = "#fbbf24"; bEl.style.borderColor = "#f59e0b";
+      } else {
+        vEl.textContent = "🔴 FAIBLE MARGE / DILUÉ — Passer";
+        vEl.style.background = "rgba(239, 68, 68, 0.2)"; vEl.style.color = "#ef4444"; bEl.style.borderColor = "#ef4444";
+      }
+
+      setBar("b1", s1, 30); setBar("b2", s2, 25); setBar("b3", s3, 20); setBar("b4", s4, 10); setBar("b5", s5, 15);
+    }
+
+    function setBar(id, val, max) {
+      document.getElementById(`${id}Txt`).textContent = `${val} / ${max}`;
+      document.getElementById(`${id}Fg`).style.width = `${(val / max) * 100}%`;
+    }
+
+    function transferToOrder() {
+      const name = (scSelectedCardName || document.getElementById("scCardSearch").value || "").trim();
+      const scode = document.getElementById("scSetSelect").value;
+      const qty = parseInt(document.getElementById("scQty").value) || 1;
+      const price = parseFloat(document.getElementById("scBuyUnit").value) || 0;
+      const ship = parseFloat(document.getElementById("scBuyShip").value) || 0;
+      if (!name || price <= 0) return;
+
+      orderBasket.push({ name, scode, qty, price });
+      document.getElementById("actionType").value = "ACHAT";
+      updateActionStyle();
+      document.getElementById("shippingEur").value = ship.toFixed(2);
+      renderBasket();
+      switchTab("trade");
+      document.getElementById("status").textContent = `✅ ${qty}x ${name} transféré depuis l'évaluateur !`;
     }
 
     function compareOffers() {
@@ -274,7 +573,6 @@
       const status = document.getElementById("status");
       if (!token) { status.textContent = "❌ Renseigne ton Token GitHub en haut."; return; }
 
-      // Si l'utilisateur n'a pas cliqué sur "+ Ajouter" mais a rempli les champs pour 1 seule carte, on l'ajoute automatiquement
       if (!orderBasket.length) {
         const directName = selectedCardName || document.getElementById("cardSearch").value.trim();
         const directPrice = parseFloat(document.getElementById("priceEur").value);
@@ -318,15 +616,6 @@
       orderBasket = [];
       renderBasket();
       status.textContent = "✅ Commande complète envoyée ! Confirmation ntfy dans ~25s.";
-    }
-
-    async function fetchGithubCsv(path, token) {
-      const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${path}`, {
-        headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github.raw+json" }
-      });
-      if (!res.ok) return [];
-      const text = await res.text();
-      return text.replace(/^\uFEFF/, "").trim().split(/\r?\n/).slice(1).map(l => l.split(";"));
     }
 
     async function loadDashboard() {
@@ -375,6 +664,8 @@
       document.getElementById("kpiWinRate").textContent = wr;
       dStatus.textContent = "✅ Données à jour.";
     }
+
+    loadBotCache();
   </script>
 </body>
 </html>
