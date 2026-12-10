@@ -80,7 +80,7 @@
         <div id="scSuggestions" class="suggestions" style="display:none;"></div>
 
         <label>Extension repérée</label>
-        <select id="scSetSelect" onchange="computeOpportunity()"><option value="">-- Choisis une carte --</option></select>
+        <select id="scSetSelect" onchange="computeOpportunity()"><option value="UNK">-- Choisis une carte --</option></select>
 
         <!-- ENCART BUCKET & RAISON DU BOT -->
         <div id="scBucketBox" class="bucket-card">
@@ -198,7 +198,7 @@
         <div id="suggestions" class="suggestions" style="display:none;"></div>
 
         <label>Extension exacte</label>
-        <select id="setSelect"><option value="">-- Choisis d'abord une carte --</option></select>
+        <select id="setSelect"><option value="UNK">-- Choisis d'abord une carte --</option></select>
 
         <div class="row">
           <div><label>Quantité</label><input type="number" id="qty" value="4" min="1" /></div>
@@ -276,9 +276,9 @@
     async function fetchGithubCsv(path, token) {
       const headers = token ? { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github.raw+json" } : {};
       const url = token
-        ? `https://api.github.com/repos/${OWNER}/${REPO}/contents/${path}`
+        ? `https://api.github.com/repos/${OWNER}/${REPO}/contents/${path}?ref=main&t=${Date.now()}`
         : `https://raw.githubusercontent.com/${OWNER}/${REPO}/main/${path}?t=${Date.now()}`;
-      const res = await fetch(url, { headers });
+      const res = await fetch(url, { headers, cache: "no-store" });
       if (!res.ok) return [];
       const text = await res.text();
       return text.replace(/^\uFEFF/, "").trim().split(/\r?\n/).slice(1).map(l => l.split(";"));
@@ -297,7 +297,7 @@
         const key = (r[1] || "").toLowerCase();
         if (key && !botPrices[key]) {
           botPrices[key] = {
-            name: r[1], set: r[2],
+            name: r[1], set: r[2] || "UNK",
             euLow: parseFloat(r[4]) || 0,
             euTrend: parseFloat(r[5]) || 0,
             usMarket: parseFloat(r[6]) || 0,
@@ -423,8 +423,12 @@
 
       updateBucketDisplay(name);
 
+      const key = name.toLowerCase();
+      const p = botPrices[key];
+      const m = botMeta[key];
+
       const setSelect = document.getElementById("scSetSelect");
-      setSelect.innerHTML = "<option>Chargement...</option>";
+      setSelect.innerHTML = `<option value="${p ? p.set : 'UNK'}">Chargement...</option>`;
       const res = await fetch(`https://api.scryfall.com/cards/search?q=!"${encodeURIComponent(name)}"+game:paper&unique=prints`);
       const data = await res.json();
       const prints = data.data || [];
@@ -435,13 +439,15 @@
         opt.textContent = `[${print.set.toUpperCase()}] ${print.set_name} (${print.released_at})`;
         setSelect.appendChild(opt);
       });
+      if (!prints.length) {
+        setSelect.innerHTML = `<option value="${p ? p.set : 'UNK'}">[${p ? p.set : 'UNK'}]</option>`;
+      } else if (p && p.set) {
+        setSelect.value = p.set;
+      }
       if (prints.length > 0) {
         document.getElementById("scReprints").value = Math.max(0, prints.length - 1);
       }
 
-      const key = name.toLowerCase();
-      const p = botPrices[key];
-      const m = botMeta[key];
       const ctxEl = document.getElementById("scBotContext");
       if (p) {
         const fmts = m ? Array.from(m.formats).join(", ") : "Aucun tournoi récent";
@@ -520,7 +526,6 @@
       const landed = qty > 0 ? ((buyTotal + buyS) / qty) : 0;
       const target = (landed * 1.50) / 0.95;
 
-      // 1. Gain potentiel (US vs ton panier) (0 - 30)
       const usNetEur = (p.usMarket * 0.92 * 0.95) - (0.25 / qty);
       const usRoi = landed > 0 ? ((usNetEur - landed) / landed) * 100 : 0;
       let s1 = usRoi >= 80 ? 30 : (usRoi >= 50 ? 24 : (usRoi >= 30 ? 16 : (usRoi >= 10 ? 8 : 0)));
@@ -528,7 +533,6 @@
       const vendorTag = scVendors.length > 1 ? ` sur ${scVendors.length} vendeurs (${qty} cartes)` : ` (${qty} carte(s))`;
       const d1 = `Coût livré moyen${vendorTag} : ${landed.toFixed(2)} €/u contre ${p.usMarket.toFixed(2)} $ aux US (${usRoi >= 0 ? "+" : ""}${Math.round(usRoi)} % de marge estimée).`;
 
-      // 2. Bon prix par rapport à l'historique (0 - 25)
       let s2 = 8;
       let d2Price = "Prix au-dessus de la tendance actuelle";
       if (cmTrend > 0 && buyU <= cmTrend) {
@@ -550,7 +554,6 @@
       }
       s2 = Math.min(25, s2);
 
-      // 3. Quantité en vente sur Cardmarket (0 - 20)
       let s3 = 5, d3 = "";
       if (avail <= 350) {
         s3 = 20;
@@ -566,7 +569,6 @@
         d3 = `${avail} exemplaires disponibles : offre abondante, hausse plus lente en Europe.`;
       }
 
-      // 4. Nombre d'éditions existantes (0 - 10)
       let s4 = 2, d4 = "";
       if (reprints <= 2) {
         s4 = 10;
@@ -582,7 +584,6 @@
         d4 = `${reprints} réimpressions : carte très rééditée, plafond de hausse limité.`;
       }
 
-      // 5. Demande en tournoi (0 - 15)
       let s5 = 0, d5 = "";
       if (m.decks >= 3) {
         s5 = 15;
@@ -633,7 +634,10 @@
 
     function transferToOrder() {
       const name = (scSelectedCardName || document.getElementById("scCardSearch").value || "").trim();
-      const scode = document.getElementById("scSetSelect").value;
+      const key = name.toLowerCase();
+      const fallbackSet = (botPrices[key] && botPrices[key].set) ? botPrices[key].set : "UNK";
+      const scode = document.getElementById("scSetSelect").value || fallbackSet;
+
       let qty = 0, buyTotal = 0, ship = 0;
       if (scVendors.length > 0) {
         scVendors.forEach(v => { qty += v.qty; buyTotal += v.total; ship += v.ship; });
@@ -654,7 +658,7 @@
       document.getElementById("shippingEur").value = ship.toFixed(2);
       renderBasket();
       switchTab("trade");
-      document.getElementById("status").textContent = `✅ ${qty}x ${name} (moy. ${price.toFixed(2)}€/u + ${ship.toFixed(2)}€ port) transféré !`;
+      document.getElementById("status").textContent = `✅ ${qty}x ${name} [${scode}] (moy. ${price.toFixed(2)}€/u + ${ship.toFixed(2)}€ port) transféré !`;
     }
 
     function compareOffers() {
@@ -723,7 +727,7 @@
       document.getElementById("cardSearch").value = name;
       document.getElementById("suggestions").style.display = "none";
       const setSelect = document.getElementById("setSelect");
-      setSelect.innerHTML = "<option>Chargement...</option>";
+      setSelect.innerHTML = "<option value='UNK'>Chargement...</option>";
       const res = await fetch(`https://api.scryfall.com/cards/search?q=!"${encodeURIComponent(name)}"+game:paper&unique=prints`);
       const data = await res.json();
       setSelect.innerHTML = "";
@@ -739,7 +743,7 @@
     function addToBasket() {
       const status = document.getElementById("status");
       const name = selectedCardName || document.getElementById("cardSearch").value.trim();
-      const scode = document.getElementById("setSelect").value;
+      const scode = document.getElementById("setSelect").value || "UNK";
       const qty = parseInt(document.getElementById("qty").value) || 0;
       const price = parseFloat(document.getElementById("priceEur").value);
 
@@ -750,7 +754,7 @@
       selectedCardName = "";
       document.getElementById("cardSearch").value = "";
       document.getElementById("priceEur").value = "";
-      status.textContent = `➕ ${qty}x ${name} ajouté au panier.`;
+      status.textContent = `➕ ${qty}x ${name} [${scode}] ajouté au panier.`;
       renderBasket();
     }
 
@@ -776,7 +780,7 @@
         const allocatedShip = (shipPerCard * item.qty).toFixed(2);
         const div = document.createElement("div");
         div.className = "basket-row";
-        div.innerHTML = `<span><strong>${item.qty}x ${item.name}</strong> [${item.scode}] @ ${item.price.toFixed(2)}€ <em style="color:#94a3b8;">(+${allocatedShip}€ port)</em></span>
+        div.innerHTML = `<span><strong>${item.qty}x ${item.name}</strong> [${item.scode || "UNK"}] @ ${item.price.toFixed(2)}€ <em style="color:#94a3b8;">(+${allocatedShip}€ port)</em></span>
                          <button class="del-btn" onclick="removeFromBasket(${idx})">✕</button>`;
         list.appendChild(div);
       });
@@ -813,7 +817,7 @@
             inputs: {
               action: act,
               card_name: item.name,
-              set_code: item.scode,
+              set_code: item.scode || "UNK",
               quantity: String(item.qty),
               price_eur: item.price.toFixed(2),
               shipping_eur: allocatedShip
