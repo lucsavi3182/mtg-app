@@ -25,20 +25,26 @@
     .kpi-val { font-size: 1.25rem; font-weight: 800; color: #f8fafc; }
     .kpi-lbl { font-size: 0.75rem; color: #94a3b8; margin-top: 4px; }
     .pos-item { background: #0f172a; padding: 10px; border-radius: 8px; margin-bottom: 8px; border-left: 3px solid #38bdf8; font-size: 0.85rem; }
-    .basket-box { background: #0f172a; border: 1px dashed #38bdf8; border-radius: 10px; padding: 10px; margin-top: 14px; }
-    .basket-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #1e293b; font-size: 0.85rem; }
+    .basket-box { background: #0f172a; border: 1px dashed #38bdf8; border-radius: 10px; padding: 10px; margin-top: 12px; }
+    .basket-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #1e293b; font-size: 0.82rem; }
     .basket-row:last-child { border-bottom: none; }
     .del-btn { background: #ef4444; color: #fff; border: none; border-radius: 6px; padding: 3px 8px; cursor: pointer; font-weight: 700; }
     .btn { background: #10b981; color: #052e16; font-weight: 700; border: none; margin-top: 14px; cursor: pointer; }
     .btn-add { background: #38bdf8; color: #0f172a; font-weight: 700; border: none; margin-top: 12px; cursor: pointer; }
     .btn-sell { background: #f59e0b; color: #451a03; }
-    .btn-mini { background: #334155; color: #f8fafc; font-size: 0.82rem; padding: 8px; margin-top: 8px; border: none; cursor: pointer; width: 100%; border-radius: 8px; }
+    .btn-mini { background: #334155; color: #f8fafc; font-size: 0.82rem; padding: 9px; margin-top: 10px; border: none; cursor: pointer; width: 100%; border-radius: 8px; }
     .status { margin-top: 12px; font-size: 0.88rem; text-align: center; color: #38bdf8; }
     .comp-result { background: #0f172a; border-left: 3px solid #10b981; padding: 10px; border-radius: 8px; margin-top: 10px; font-size: 0.85rem; }
 
-    /* Styles Onglet Score Opportunité */
+    /* Styles Onglet Score Opportunité & Bucket */
     .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
     .chip { background: #0f172a; border: 1px solid #334155; color: #38bdf8; padding: 5px 9px; border-radius: 99px; font-size: 0.76rem; cursor: pointer; }
+    .bucket-card { background: #0f172a; border: 1px solid #334155; border-left: 4px solid #fbbf24; border-radius: 10px; padding: 11px; margin-top: 12px; }
+    .bucket-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .bucket-pill { font-size: 0.78rem; font-weight: 800; padding: 3px 9px; border-radius: 6px; background: rgba(251, 191, 36, 0.15); color: #fbbf24; }
+    .bucket-score { font-size: 0.76rem; color: #94a3b8; font-weight: 700; }
+    .bucket-reason { font-size: 0.82rem; color: #f8fafc; font-weight: 600; margin-bottom: 5px; line-height: 1.35; }
+    .bucket-explain { font-size: 0.77rem; color: #94a3b8; line-height: 1.4; border-top: 1px solid #1e293b; padding-top: 6px; margin-top: 6px; }
     .bot-context { background: #0f172a; border-left: 3px solid #38bdf8; padding: 10px; border-radius: 8px; margin-top: 10px; font-size: 0.82rem; line-height: 1.45; color: #cbd5e1; }
     .score-banner { background: #0f172a; border: 2px solid #334155; border-radius: 12px; padding: 14px; text-align: center; margin-top: 14px; }
     .score-num { font-size: 2.4rem; font-weight: 800; line-height: 1; }
@@ -76,8 +82,18 @@
         <label>Extension repérée</label>
         <select id="scSetSelect" onchange="computeOpportunity()"><option value="">-- Choisis une carte --</option></select>
 
+        <!-- ENCART BUCKET & RAISON DU BOT -->
+        <div id="scBucketBox" class="bucket-card">
+          <div class="bucket-header">
+            <span id="scBucketPill" class="bucket-pill">🔍 Analyse libre (Hors Watchlist)</span>
+            <span id="scBucketScore" class="bucket-score"></span>
+          </div>
+          <div id="scBucketReason" class="bucket-reason">Sélectionne une carte de la Watchlist (pastilles ci-dessus) ou tape son nom pour voir sa stratégie.</div>
+          <div id="scBucketExplain" class="bucket-explain">Le bot classe chaque opportunité en 3 poches de risque : Bucket A (Arbitrage US/EU établi), Bucket B (Sleeper < 1€ en lot de 8) ou Bucket C (Rebond technique post-chute).</div>
+        </div>
+
         <div id="scBotContext" class="bot-context">
-          Tape une carte ou clique sur une pastille Watchlist pour croiser sa fiche Cardmarket avec les données US et tournois du bot.
+          Données marché en attente de sélection...
         </div>
       </div>
 
@@ -97,11 +113,16 @@
           <div><label>Moy. 1 jour (€)</label><input type="number" step="0.01" id="scAvg1" value="1.53" inputmode="decimal" oninput="computeOpportunity()" /></div>
         </div>
 
-        <h2 style="margin-top:14px;">🛒 Ton panier repéré chez le vendeur</h2>
+        <h2 style="margin-top:14px;">🛒 Tes vendeurs repérés (même carte)</h2>
         <div class="row">
-          <div><label>Quantité</label><input type="number" id="scQty" value="3" min="1" inputmode="numeric" oninput="computeOpportunity()" /></div>
-          <div><label>Prix total cartes (€)</label><input type="number" step="0.01" id="scBuyTotal" value="7.85" inputmode="decimal" oninput="computeOpportunity()" /></div>
-          <div><label>Port total (€)</label><input type="number" step="0.01" id="scBuyShip" value="1.82" inputmode="decimal" oninput="computeOpportunity()" /></div>
+          <div><label>Qté</label><input type="number" id="scQty" value="3" min="1" inputmode="numeric" oninput="computeOpportunity()" /></div>
+          <div><label>Total cartes (€)</label><input type="number" step="0.01" id="scBuyTotal" value="7.85" inputmode="decimal" oninput="computeOpportunity()" /></div>
+          <div><label>Port (€)</label><input type="number" step="0.01" id="scBuyShip" value="1.82" inputmode="decimal" oninput="computeOpportunity()" /></div>
+        </div>
+        <button class="btn-mini" style="background:#38bdf8;color:#0f172a;font-weight:700;" onclick="addScoreVendor()">➕ Ajouter ce vendeur au lot (multi-vendeurs)</button>
+
+        <div id="scVendorList" class="basket-box">
+          <div style="font-size:0.8rem;color:#94a3b8;">Calcul en direct sur la saisie ci-dessus (ajoute plusieurs vendeurs pour consolider un playset).</div>
         </div>
 
         <div id="scBanner" class="score-banner">
@@ -159,7 +180,7 @@
         <div class="row">
           <div><label>Prix UE (€/u)</label><input type="number" id="euPrice" step="0.01" placeholder="5.00" oninput="compareOffers()" /></div>
           <div><label>Port UE (€)</label><input type="number" id="euShip" step="0.01" value="3.00" oninput="compareOffers()" /></div>
-          <div style="display:flex;align-items:flex-end;"><button class="btn-mini" onclick="applyBestOffer()">Appliquer ↓</button></div>
+          <div style="display:flex;align-items:flex-end;"><button class="btn-mini" style="margin-top:0;" onclick="applyBestOffer()">Appliquer ↓</button></div>
         </div>
         <div id="cmpOutput" class="comp-result" style="display:none;"></div>
       </div>
@@ -230,9 +251,11 @@
     let searchTimeout = null;
     let bestOfferCache = null;
     let orderBasket = [];
+    let scVendors = [];
 
     const botPrices = {};
     const botMeta = {};
+    const botWatchlist = {};
 
     document.getElementById("ghToken").value = localStorage.getItem("mtg_gh_token") || "";
     function saveToken() {
@@ -296,15 +319,81 @@
 
       const chipsDiv = document.getElementById("watchChips");
       chipsDiv.innerHTML = "";
-      wRows.slice(0, 6).forEach(r => {
-        if (!r[1]) return;
+      wRows.forEach(r => {
+        if (r.length < 6) return;
+        const key = (r[1] || "").toLowerCase();
+        if (key && !botWatchlist[key]) {
+          botWatchlist[key] = {
+            date: r[0],
+            name: r[1],
+            bucket: r[2],
+            score: r[3],
+            status: r[4],
+            entryEu: parseFloat(r[5]) || 0,
+            reason: r[8] || ""
+          };
+        }
+      });
+
+      Object.values(botWatchlist).slice(0, 6).forEach(w => {
         const btn = document.createElement("button");
         btn.className = "chip";
-        btn.textContent = `⚡ ${r[1]}`;
-        btn.onclick = () => selectScoreCard(r[1], true);
+        const icon = w.bucket === "SLEEPER_SUB1" ? "💎" : (w.bucket === "U_REBOUND" ? "📈" : "🟢");
+        btn.textContent = `${icon} ${w.name}`;
+        btn.onclick = () => selectScoreCard(w.name, true);
         chipsDiv.appendChild(btn);
       });
+
+      updateBucketDisplay(scSelectedCardName);
       computeOpportunity();
+    }
+
+    function updateBucketDisplay(name) {
+      const key = (name || "").trim().toLowerCase();
+      const w = botWatchlist[key];
+      const box = document.getElementById("scBucketBox");
+      const pill = document.getElementById("scBucketPill");
+      const scoreEl = document.getElementById("scBucketScore");
+      const reasonEl = document.getElementById("scBucketReason");
+      const explainEl = document.getElementById("scBucketExplain");
+
+      if (!w) {
+        box.style.borderLeftColor = "#64748b";
+        pill.textContent = "🔍 Hors Watchlist (Analyse libre)";
+        pill.style.background = "rgba(100, 116, 139, 0.2)";
+        pill.style.color = "#cbd5e1";
+        scoreEl.textContent = "";
+        reasonEl.textContent = "Cette carte n'a pas déclenché d'alerte automatique récente dans ton bot.";
+        explainEl.textContent = "Tu peux quand même évaluer son potentiel d'achat en renseignant ses chiffres Cardmarket ci-dessous.";
+        return;
+      }
+
+      scoreEl.textContent = `Score Bot : ${w.score} (${w.status})`;
+      reasonEl.textContent = w.reason ? `📌 Signal du ${w.date} : ${w.reason}` : `Signal détecté le ${w.date} à ${w.entryEu.toFixed(2)} €`;
+
+      if (w.bucket === "ESTABLISHED") {
+        box.style.borderLeftColor = "#10b981";
+        pill.textContent = "🟢 Bucket A — Arbitrage Établi (Budget 90 €)";
+        pill.style.background = "rgba(16, 185, 129, 0.18)";
+        pill.style.color = "#10b981";
+        explainEl.textContent = "Pourquoi ce bucket ? Carte compétitive (entre 1,50 € et 22 €) présentant un écart net ≥ +50% entre l'Europe et les États-Unis, validé par sa présence dans des tournois récents (≥ 32 joueurs ou Ligues 5-0) ou un spike US/MTGO.";
+      } else if (w.bucket === "SLEEPER_SUB1") {
+        box.style.borderLeftColor = "#38bdf8";
+        pill.textContent = "💎 Bucket B — Sleeper < 1,00 € (Budget 50 €)";
+        pill.style.background = "rgba(56, 189, 248, 0.18)";
+        pill.style.color = "#38bdf8";
+        explainEl.textContent = "Pourquoi ce bucket ? Carte peu chère (< 0,95 €) jouée massivement (≥ 12 copies sur au moins 3 decks différents) alors que les boutiques US la rachètent déjà cher en Buylist. Stratégie : achat en lot de 8 exemplaires.";
+      } else if (w.bucket === "U_REBOUND") {
+        box.style.borderLeftColor = "#f59e0b";
+        pill.textContent = "📈 Bucket C — Rebond en U (Budget 40 €)";
+        pill.style.background = "rgba(245, 158, 11, 0.18)";
+        pill.style.color = "#fbbf24";
+        explainEl.textContent = "Pourquoi ce bucket ? Carte qui a chuté de plus de 35 % par rapport à son pic des 12 derniers jours, mais qui continue de performer en tournoi actif : fort potentiel de rebond technique vers son ancien cours.";
+      } else {
+        box.style.borderLeftColor = "#fbbf24";
+        pill.textContent = `⚡ Bucket : ${w.bucket}`;
+        explainEl.textContent = "Opportunité archivée dans la Watchlist de ton bot.";
+      }
     }
 
     function searchScoreCards(q) {
@@ -327,8 +416,12 @@
 
     async function selectScoreCard(name, autofillFromBot) {
       scSelectedCardName = name;
+      scVendors = [];
+      renderScoreVendors();
       document.getElementById("scCardSearch").value = name;
       document.getElementById("scSuggestions").style.display = "none";
+
+      updateBucketDisplay(name);
 
       const setSelect = document.getElementById("scSetSelect");
       setSelect.innerHTML = "<option>Chargement...</option>";
@@ -367,6 +460,42 @@
       computeOpportunity();
     }
 
+    function addScoreVendor() {
+      const qty = Math.max(1, parseInt(document.getElementById("scQty").value || "0", 10));
+      const total = parseFloat(document.getElementById("scBuyTotal").value) || 0;
+      const ship = parseFloat(document.getElementById("scBuyShip").value) || 0;
+      if (qty <= 0 || total <= 0) return;
+
+      scVendors.push({ qty, total, ship });
+      document.getElementById("scQty").value = "1";
+      document.getElementById("scBuyTotal").value = "";
+      renderScoreVendors();
+      computeOpportunity();
+    }
+
+    function removeScoreVendor(idx) {
+      scVendors.splice(idx, 1);
+      renderScoreVendors();
+      computeOpportunity();
+    }
+
+    function renderScoreVendors() {
+      const box = document.getElementById("scVendorList");
+      if (!scVendors.length) {
+        box.innerHTML = `<div style="font-size:0.8rem;color:#94a3b8;">Calcul en direct sur la saisie ci-dessus (ajoute plusieurs vendeurs pour consolider un playset).</div>`;
+        return;
+      }
+      box.innerHTML = "";
+      scVendors.forEach((v, idx) => {
+        const unitLanded = ((v.total + v.ship) / v.qty).toFixed(2);
+        const div = document.createElement("div");
+        div.className = "basket-row";
+        div.innerHTML = `<span><strong>Vendeur ${idx + 1} :</strong> ${v.qty}x pour ${v.total.toFixed(2)}€ + ${v.ship.toFixed(2)}€ port <em>(${unitLanded}€/u)</em></span>
+                         <button class="del-btn" onclick="removeScoreVendor(${idx})">✕</button>`;
+        box.appendChild(div);
+      });
+    }
+
     function computeOpportunity() {
       const name = (scSelectedCardName || document.getElementById("scCardSearch").value || "Allosaurus Rider").trim();
       const key = name.toLowerCase();
@@ -379,12 +508,16 @@
       const avg30 = parseFloat(document.getElementById("scAvg30").value) || cmTrend;
       const avg7 = parseFloat(document.getElementById("scAvg7").value) || cmTrend;
 
-      const qty = Math.max(1, parseInt(document.getElementById("scQty").value || "1", 10));
-      const buyTotal = parseFloat(document.getElementById("scBuyTotal").value) || 0;
-      const buyS = parseFloat(document.getElementById("scBuyShip").value) || 0;
-      const buyU = buyTotal / qty;
-
-      const landed = (buyTotal + buyS) / qty;
+      let qty = 0, buyTotal = 0, buyS = 0;
+      if (scVendors.length > 0) {
+        scVendors.forEach(v => { qty += v.qty; buyTotal += v.total; buyS += v.ship; });
+      } else {
+        qty = Math.max(1, parseInt(document.getElementById("scQty").value || "1", 10));
+        buyTotal = parseFloat(document.getElementById("scBuyTotal").value) || 0;
+        buyS = parseFloat(document.getElementById("scBuyShip").value) || 0;
+      }
+      const buyU = qty > 0 ? (buyTotal / qty) : 0;
+      const landed = qty > 0 ? ((buyTotal + buyS) / qty) : 0;
       const target = (landed * 1.50) / 0.95;
 
       // 1. Gain potentiel (US vs ton panier) (0 - 30)
@@ -392,7 +525,8 @@
       const usRoi = landed > 0 ? ((usNetEur - landed) / landed) * 100 : 0;
       let s1 = usRoi >= 80 ? 30 : (usRoi >= 50 ? 24 : (usRoi >= 30 ? 16 : (usRoi >= 10 ? 8 : 0)));
       if (p.ckBuylist * 0.92 >= landed) s1 = Math.min(30, s1 + 5);
-      const d1 = `Tu paies ${landed.toFixed(2)} €/u livré (moy. ${buyU.toFixed(2)} €) contre ${p.usMarket.toFixed(2)} $ aux US (${usRoi >= 0 ? "+" : ""}${Math.round(usRoi)} % de marge estimée).`;
+      const vendorTag = scVendors.length > 1 ? ` sur ${scVendors.length} vendeurs (${qty} cartes)` : ` (${qty} carte(s))`;
+      const d1 = `Coût livré moyen${vendorTag} : ${landed.toFixed(2)} €/u contre ${p.usMarket.toFixed(2)} $ aux US (${usRoi >= 0 ? "+" : ""}${Math.round(usRoi)} % de marge estimée).`;
 
       // 2. Bon prix par rapport à l'historique (0 - 25)
       let s2 = 8;
@@ -500,19 +634,27 @@
     function transferToOrder() {
       const name = (scSelectedCardName || document.getElementById("scCardSearch").value || "").trim();
       const scode = document.getElementById("scSetSelect").value;
-      const qty = Math.max(1, parseInt(document.getElementById("scQty").value) || 1);
-      const buyTotal = parseFloat(document.getElementById("scBuyTotal").value) || 0;
-      const ship = parseFloat(document.getElementById("scBuyShip").value) || 0;
+      let qty = 0, buyTotal = 0, ship = 0;
+      if (scVendors.length > 0) {
+        scVendors.forEach(v => { qty += v.qty; buyTotal += v.total; ship += v.ship; });
+      } else {
+        qty = Math.max(1, parseInt(document.getElementById("scQty").value) || 1);
+        buyTotal = parseFloat(document.getElementById("scBuyTotal").value) || 0;
+        ship = parseFloat(document.getElementById("scBuyShip").value) || 0;
+      }
       const price = buyTotal / qty;
       if (!name || price <= 0) return;
 
       orderBasket.push({ name, scode, qty, price });
+      scVendors = [];
+      renderScoreVendors();
+
       document.getElementById("actionType").value = "ACHAT";
       updateActionStyle();
       document.getElementById("shippingEur").value = ship.toFixed(2);
       renderBasket();
       switchTab("trade");
-      document.getElementById("status").textContent = `✅ ${qty}x ${name} (moy. ${price.toFixed(2)}€/u) transféré dans la commande !`;
+      document.getElementById("status").textContent = `✅ ${qty}x ${name} (moy. ${price.toFixed(2)}€/u + ${ship.toFixed(2)}€ port) transféré !`;
     }
 
     function compareOffers() {
