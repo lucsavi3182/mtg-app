@@ -821,37 +821,62 @@
 
       if (!orderBasket.length) { status.textContent = "❌ Le panier de commande est vide."; return; }
 
-      const totalCards = orderBasket.reduce((s, item) => s + item.qty, 0);
       const totalShip = parseFloat(document.getElementById("shippingEur").value) || 0;
-      const shipPerCard = totalShip / totalCards;
       const act = document.getElementById("actionType").value;
 
-      status.textContent = `⏳ Envoi de ${orderBasket.length} ligne(s) vers GitHub Actions...`;
-
-      for (let i = 0; i < orderBasket.length; i++) {
-        const item = orderBasket[i];
-        const allocatedShip = (shipPerCard * item.qty).toFixed(2);
+      if (act === "ACHAT") {
+        status.textContent = `⏳ Envoi groupé de ${orderBasket.length} ligne(s) en une transaction...`;
         const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
           method: "POST",
           headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json", "Content-Type": "application/json" },
           body: JSON.stringify({
             ref: "main",
             inputs: {
-              action: act,
-              card_name: item.name,
-              set_code: item.scode || "UNK",
-              quantity: String(item.qty),
-              price_eur: item.price.toFixed(2),
-              shipping_eur: allocatedShip,
-              record_id: ""
+              action: "ACHAT_LOT",
+              card_name: `${orderBasket.length} carte(s)`,
+              set_code: "LOT",
+              quantity: String(orderBasket.reduce((s, it) => s + it.qty, 0)),
+              price_eur: "0",
+              shipping_eur: totalShip.toFixed(2),
+              record_id: "",
+              batch_json: JSON.stringify(orderBasket)
             }
           })
         });
         if (res.status !== 204) {
-          status.textContent = `❌ Erreur GitHub (${res.status}) sur ${item.name}.`;
+          status.textContent = `❌ Erreur GitHub (${res.status}) lors de l'envoi du lot.`;
           return;
         }
-        if (i < orderBasket.length - 1) await new Promise(r => setTimeout(r, 4000));
+      } else {
+        const totalCards = orderBasket.reduce((s, item) => s + item.qty, 0);
+        const shipPerCard = totalShip / totalCards;
+        status.textContent = `⏳ Envoi de ${orderBasket.length} vente(s)...`;
+        for (let i = 0; i < orderBasket.length; i++) {
+          const item = orderBasket[i];
+          const allocatedShip = (shipPerCard * item.qty).toFixed(2);
+          const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
+            method: "POST",
+            headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json", "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ref: "main",
+              inputs: {
+                action: "VENTE",
+                card_name: item.name,
+                set_code: item.scode || "UNK",
+                quantity: String(item.qty),
+                price_eur: item.price.toFixed(2),
+                shipping_eur: allocatedShip,
+                record_id: "",
+                batch_json: "[]"
+              }
+            })
+          });
+          if (res.status !== 204) {
+            status.textContent = `❌ Erreur GitHub (${res.status}) sur ${item.name}.`;
+            return;
+          }
+          if (i < orderBasket.length - 1) await new Promise(r => setTimeout(r, 4000));
+        }
       }
 
       orderBasket = [];
@@ -891,7 +916,8 @@
             quantity: "0",
             price_eur: "0",
             shipping_eur: "0",
-            record_id: String(recordId)
+            record_id: String(recordId),
+            batch_json: "[]"
           }
         })
       });
