@@ -235,8 +235,13 @@
       </div>
 
       <div class="card">
-        <h2>📦 Positions en Stock & Signaux Sortie</h2>
+        <h2>📦 Positions en Stock (Pilotage & Annulation)</h2>
         <div id="inventoryList"><div style="color:#94a3b8;font-size:0.85rem;">Clique sur Actualiser pour charger ton stock.</div></div>
+      </div>
+
+      <div class="card">
+        <h2>🧾 Historique des Ventes Clôturées</h2>
+        <div id="soldList"><div style="color:#94a3b8;font-size:0.85rem;">Aucune vente clôturée pour le moment.</div></div>
       </div>
     </div>
   </div>
@@ -820,7 +825,8 @@
               set_code: item.scode || "UNK",
               quantity: String(item.qty),
               price_eur: item.price.toFixed(2),
-              shipping_eur: allocatedShip
+              shipping_eur: allocatedShip,
+              record_id: ""
             }
           })
         });
@@ -836,6 +842,55 @@
       status.textContent = "✅ Commande complète envoyée ! Confirmation ntfy dans ~25s.";
     }
 
+    function prepareSellFromStock(name, scode, qty, suggestedPrice) {
+      orderBasket.push({
+        name: name,
+        scode: scode || "UNK",
+        qty: parseInt(qty, 10) || 1,
+        price: parseFloat(suggestedPrice) || 0
+      });
+
+      document.getElementById("actionType").value = "VENTE";
+      updateActionStyle();
+      renderBasket();
+      switchTab("trade");
+      document.getElementById("status").textContent =
+        `💶 Vente préparée : ${qty}x ${name} [${scode}] @ ${parseFloat(suggestedPrice).toFixed(2)}€/u. Vérifie le prix et valide !`;
+    }
+
+    async function deleteRecord(recordId, label) {
+      const token = document.getElementById("ghToken").value.trim();
+      const dStatus = document.getElementById("dashStatus");
+      if (!token) { dStatus.textContent = "❌ Token GitHub requis en haut de page."; return; }
+
+      const ok = confirm(`Annuler et supprimer définitivement la ligne #${recordId} (${label}) ?\n\nCette action retirera la ligne de ta base SQLite et recalculera ta trésorerie.`);
+      if (!ok) return;
+
+      dStatus.textContent = `⏳ Suppression de la ligne #${recordId} en cours...`;
+      const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json", "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ref: "main",
+          inputs: {
+            action: "SUPPRIMER",
+            card_name: label,
+            set_code: "UNK",
+            quantity: "0",
+            price_eur: "0",
+            shipping_eur: "0",
+            record_id: String(recordId)
+          }
+        })
+      });
+
+      if (res.status === 204) {
+        dStatus.textContent = `✅ Demande de suppression #${recordId} envoyée ! Attends ~25s puis clique sur Actualiser.`;
+      } else {
+        dStatus.textContent = `❌ Erreur GitHub (${res.status}) lors de la suppression.`;
+      }
+    }
+
     async function loadDashboard() {
       const token = document.getElementById("ghToken").value.trim();
       const dStatus = document.getElementById("dashStatus");
@@ -849,27 +904,95 @@
 
       let engaged = 0, realizedProfit = 0;
       const listDiv = document.getElementById("inventoryList");
+      const soldDiv = document.getElementById("soldList");
       listDiv.innerHTML = "";
+      soldDiv.innerHTML = "";
 
       invRows.forEach(r => {
         if (r.length < 14) return;
         const [id, bDate, name, scode, qty, buyU, buyS, totCost, targetU, currEu, soldU, sellFees, sDate, status] = r;
         const cost = parseFloat(totCost) || 0;
-        const q = parseInt(qty) || 1;
+        const q = parseInt(qty, 10) || 1;
+        const curPrice = parseFloat(currEu) || 0;
+        const tgtPrice = parseFloat(targetU) || 0;
+        const unitCost = cost / q;
+        const safeName = name.replace(/'/g, "\\'");
+
         if (status === "SOLD") {
           const rev = ((parseFloat(soldU) || 0) * q * 0.95) - (parseFloat(sellFees) || 0);
-          realizedProfit += (rev - cost);
+          const netTrade = rev - cost;
+          realizedProfit += netTrade;
+
+          const sItem = document.createElement("div");
+          sItem.className = "pos-item";
+          sItem.style.borderLeftColor = netTrade >= 0 ? "#10b981" : "#ef4444";
+          sItem.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>#${id} • ${q}x ${name} [${scode}]</strong>
+              <span style="font-weight:700;color:${netTrade >= 0 ? "#10b981" : "#ef4444"};">${netTrade >= 0 ? "+" : ""}${netTrade.toFixed(2)}€</span>
+            </div>
+            <div style="color:#94a3b8;font-size:0.78rem;margin-top:3px;">
+              Vendu le ${sDate} à ${soldU}€/u (coût ${cost.toFixed(2)}€)
+            </div>
+            <button class="btn-mini" style="background:#334155;color:#fca5a5;margin-top:6px;"
+              onclick="deleteRecord(${id}, '${q}x ${safeName}')">
+              🗑️ Supprimer cette vente (#${id})
+            </button>
+          `;
+          soldDiv.appendChild(sItem);
         } else {
           engaged += cost;
-          const badge = status === "LET_IT_RUN" ? "🚀 LAISSER COURIR" : (status === "TAKE_PROFIT" ? "💰 PRENDRE PROFIT" : (status === "URGENT_SELL" ? "🚨 VENDRE" : "⏳ EN COURS"));
+          const estNetNow = (curPrice * q * 0.95) - 0.25;
+          const latentPnl = estNetNow - cost;
+          const latentPct = cost > 0 ? ((latentPnl / cost) * 100).toFixed(0) : "0";
+          const pnlColor = latentPnl >= 0 ? "#10b981" : "#94a3b8";
+
+          let badge = "⏳ EN COURS";
+          let borderColor = "#38bdf8";
+          if (status === "LET_IT_RUN") { badge = "🚀 LAISSER COURIR"; borderColor = "#10b981"; }
+          else if (status === "TAKE_PROFIT") { badge = "💰 PRENDRE PROFIT"; borderColor = "#10b981"; }
+          else if (status === "URGENT_SELL") { badge = "🚨 VENDRE URGENT"; borderColor = "#ef4444"; }
+
+          const suggestedSell = curPrice > 0 ? curPrice : tgtPrice;
+
           const div = document.createElement("div");
           div.className = "pos-item";
-          div.innerHTML = `<strong>${q}x ${name} [${scode}]</strong> — ${badge}<br/>Coût total: ${cost.toFixed(2)}€ | Actuel EU: <strong>${currEu}€/u</strong> (Seuil: ${targetU}€)`;
+          div.style.borderLeftColor = borderColor;
+          div.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+              <strong>#${id} • ${q}x ${name} [${scode}]</strong>
+              <span style="font-size:0.75rem;font-weight:700;">${badge}</span>
+            </div>
+            <div style="color:#cbd5e1;font-size:0.8rem;line-height:1.45;">
+              Achat livré : <strong>${unitCost.toFixed(2)}€/u</strong> (Total ${cost.toFixed(2)}€) • ${bDate}<br/>
+              Cours EU : <strong>${curPrice.toFixed(2)}€/u</strong> (Cible : ${tgtPrice.toFixed(2)}€/u) •
+              Latent : <strong style="color:${pnlColor};">${latentPnl >= 0 ? "+" : ""}${latentPnl.toFixed(2)}€ (${latentPct}%)</strong>
+            </div>
+            <div class="row" style="margin-top:8px;">
+              <div>
+                <button class="btn-mini" style="background:#f59e0b;color:#451a03;font-weight:700;margin-top:0;"
+                  onclick="prepareSellFromStock('${safeName}', '${scode}', ${q}, ${suggestedSell})">
+                  💶 Vendre (${q}x)
+                </button>
+              </div>
+              <div style="flex:0.55;">
+                <button class="btn-mini" style="background:#7f1d1d;color:#fecaca;font-weight:700;margin-top:0;"
+                  onclick="deleteRecord(${id}, '${q}x ${safeName}')">
+                  🗑️ Annuler
+                </button>
+              </div>
+            </div>
+          `;
           listDiv.appendChild(div);
         }
       });
 
-      if (!listDiv.children.length) listDiv.innerHTML = "<div style='color:#94a3b8;font-size:0.85rem;'>Aucune position ouverte en stock.</div>";
+      if (!listDiv.children.length) {
+        listDiv.innerHTML = "<div style='color:#94a3b8;font-size:0.85rem;'>Aucune position ouverte en stock.</div>";
+      }
+      if (!soldDiv.children.length) {
+        soldDiv.innerHTML = "<div style='color:#94a3b8;font-size:0.85rem;'>Aucune vente clôturée pour le moment.</div>";
+      }
 
       const cash = INITIAL_BUDGET + realizedProfit - engaged;
       document.getElementById("kpiCash").textContent = `${cash.toFixed(2)} €`;
@@ -880,7 +1003,7 @@
       const fails = watchRows.filter(r => r[4] === "FAILED").length;
       const wr = (wins + fails) > 0 ? `${((wins / (wins + fails)) * 100).toFixed(1)}% (${wins}W/${fails}L)` : "En cours";
       document.getElementById("kpiWinRate").textContent = wr;
-      dStatus.textContent = "✅ Données à jour.";
+      dStatus.textContent = "✅ Stock synchronisé.";
     }
 
     loadBotCache();
