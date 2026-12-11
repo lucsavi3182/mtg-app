@@ -637,6 +637,23 @@
       document.getElementById(`${id}Desc`).textContent = desc;
     }
 
+    function upsertBasketItem(name, scode, qty, price) {
+      const normName = name.trim();
+      const normSet = (scode || "UNK").toUpperCase();
+      const existing = orderBasket.find(
+        item => item.name.toLowerCase() === normName.toLowerCase() && (item.scode || "UNK").toUpperCase() === normSet
+      );
+
+      if (existing) {
+        const newQty = existing.qty + qty;
+        const totalValue = (existing.qty * existing.price) + (qty * price);
+        existing.qty = newQty;
+        existing.price = totalValue / newQty;
+      } else {
+        orderBasket.push({ name: normName, scode: normSet, qty, price });
+      }
+    }
+
     function transferToOrder() {
       const name = (scSelectedCardName || document.getElementById("scCardSearch").value || "").trim();
       const key = name.toLowerCase();
@@ -654,7 +671,7 @@
       const price = buyTotal / qty;
       if (!name || price <= 0) return;
 
-      orderBasket.push({ name, scode, qty, price });
+      upsertBasketItem(name, scode, qty, price);
       scVendors = [];
       renderScoreVendors();
 
@@ -749,17 +766,17 @@
       const status = document.getElementById("status");
       const name = selectedCardName || document.getElementById("cardSearch").value.trim();
       const scode = document.getElementById("setSelect").value || "UNK";
-      const qty = parseInt(document.getElementById("qty").value) || 0;
+      const qty = parseInt(document.getElementById("qty").value, 10) || 0;
       const price = parseFloat(document.getElementById("priceEur").value);
 
       if (!name) { status.textContent = "❌ Choisis une carte d'abord."; return; }
       if (qty <= 0 || isNaN(price) || price <= 0) { status.textContent = "❌ Quantité ou prix unitaire invalide."; return; }
 
-      orderBasket.push({ name, scode, qty, price });
+      upsertBasketItem(name, scode, qty, price);
       selectedCardName = "";
       document.getElementById("cardSearch").value = "";
       document.getElementById("priceEur").value = "";
-      status.textContent = `➕ ${qty}x ${name} [${scode}] ajouté au panier.`;
+      status.textContent = `➕ ${qty}x ${name} [${scode}] consolidé dans le panier.`;
       renderBasket();
     }
 
@@ -834,7 +851,7 @@
           status.textContent = `❌ Erreur GitHub (${res.status}) sur ${item.name}.`;
           return;
         }
-        if (i < orderBasket.length - 1) await new Promise(r => setTimeout(r, 1500));
+        if (i < orderBasket.length - 1) await new Promise(r => setTimeout(r, 4000));
       }
 
       orderBasket = [];
@@ -843,12 +860,7 @@
     }
 
     function prepareSellFromStock(name, scode, qty, suggestedPrice) {
-      orderBasket.push({
-        name: name,
-        scode: scode || "UNK",
-        qty: parseInt(qty, 10) || 1,
-        price: parseFloat(suggestedPrice) || 0
-      });
+      upsertBasketItem(name, scode || "UNK", parseInt(qty, 10) || 1, parseFloat(suggestedPrice) || 0);
 
       document.getElementById("actionType").value = "VENTE";
       updateActionStyle();
