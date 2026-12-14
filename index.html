@@ -278,12 +278,17 @@
       if (tab === "dash") loadDashboard();
     }
 
-    async function fetchGithubCsv(path, token) {
-      const headers = token ? { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github.raw+json" } : {};
-      const url = token
-        ? `https://api.github.com/repos/${OWNER}/${REPO}/contents/${path}?ref=main&t=${Date.now()}`
-        : `https://raw.githubusercontent.com/${OWNER}/${REPO}/main/${path}?t=${Date.now()}`;
-      const res = await fetch(url, { headers, cache: "no-store" });
+    // Les rapports du bot sont des assets de la Release "db-latest" (hors Git).
+    async function fetchGithubCsv(name, token) {
+      const apiHeaders = token ? { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json" } : { "Accept": "application/vnd.github+json" };
+      const relRes = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/releases/tags/db-latest`, { headers: apiHeaders, cache: "no-store" });
+      if (!relRes.ok) return [];
+      const asset = ((await relRes.json()).assets || []).find(a => a.name === name);
+      if (!asset) return [];
+      // Un asset d'un dépôt privé ne se télécharge que via l'API avec token.
+      const res = token
+        ? await fetch(asset.url, { headers: { "Authorization": `Bearer ${token}`, "Accept": "application/octet-stream" }, cache: "no-store" })
+        : await fetch(asset.browser_download_url, { cache: "no-store" });
       if (!res.ok) return [];
       const text = await res.text();
       return text.replace(/^\uFEFF/, "").trim().split(/\r?\n/).slice(1).map(l => l.split(";"));
