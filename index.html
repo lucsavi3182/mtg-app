@@ -281,8 +281,8 @@
     async function fetchGithubCsv(path, token) {
       const headers = token ? { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github.raw+json" } : {};
       const url = token
-        ? `https://api.github.com/repos/${OWNER}/${REPO}/contents/${path}?ref=main&t=${Date.now()}`
-        : `https://raw.githubusercontent.com/${OWNER}/${REPO}/main/${path}?t=${Date.now()}`;
+        ? `https://api.github.com/repos/${OWNER}/${REPO}/contents/${path}?ref=reports&t=${Date.now()}`
+        : `https://raw.githubusercontent.com/${OWNER}/${REPO}/reports/${path}?t=${Date.now()}`;
       const res = await fetch(url, { headers, cache: "no-store" });
       if (!res.ok) return [];
       const text = await res.text();
