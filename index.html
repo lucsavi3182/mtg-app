@@ -1,1050 +1,178 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>MTG Trading Cockpit</title>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 14px; }
-    .container { max-width: 480px; margin: 0 auto; padding-bottom: 30px; }
-    .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
-    .tab-btn { flex: 1; padding: 10px 6px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #94a3b8; font-weight: 700; font-size: 0.84rem; cursor: pointer; }
-    .tab-btn.active { background: #38bdf8; color: #0f172a; border-color: #38bdf8; }
-    .card { background: #1e293b; border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
-    h1 { font-size: 1.15rem; margin: 0 0 12px; color: #38bdf8; text-align: center; }
-    h2 { font-size: 0.98rem; margin: 0 0 10px; color: #fbbf24; }
-    label { display: block; font-size: 0.8rem; color: #94a3b8; margin: 10px 0 4px; }
-    input, select, button.action { width: 100%; box-sizing: border-box; padding: 11px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 0.95rem; }
-    input:focus, select:focus { outline: none; border-color: #38bdf8; }
-    .suggestions { background: #0f172a; border: 1px solid #334155; border-radius: 10px; max-height: 180px; overflow-y: auto; margin-top: 4px; }
-    .suggestions div { padding: 10px 12px; border-bottom: 1px solid #1e293b; cursor: pointer; }
-    .row { display: flex; gap: 10px; }
-    .row > div { flex: 1; }
-    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
-    .kpi-box { background: #0f172a; padding: 12px; border-radius: 10px; text-align: center; border: 1px solid #334155; }
-    .kpi-val { font-size: 1.25rem; font-weight: 800; color: #f8fafc; }
-    .kpi-lbl { font-size: 0.75rem; color: #94a3b8; margin-top: 4px; }
-    .pos-item { background: #0f172a; padding: 10px; border-radius: 8px; margin-bottom: 8px; border-left: 3px solid #38bdf8; font-size: 0.85rem; }
-    .basket-box { background: #0f172a; border: 1px dashed #38bdf8; border-radius: 10px; padding: 10px; margin-top: 12px; }
-    .basket-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #1e293b; font-size: 0.82rem; }
-    .basket-row:last-child { border-bottom: none; }
-    .del-btn { background: #ef4444; color: #fff; border: none; border-radius: 6px; padding: 3px 8px; cursor: pointer; font-weight: 700; }
-    .btn { background: #10b981; color: #052e16; font-weight: 700; border: none; margin-top: 14px; cursor: pointer; }
-    .btn-add { background: #38bdf8; color: #0f172a; font-weight: 700; border: none; margin-top: 12px; cursor: pointer; }
-    .btn-sell { background: #f59e0b; color: #451a03; }
-    .btn-mini { background: #334155; color: #f8fafc; font-size: 0.82rem; padding: 9px; margin-top: 10px; border: none; cursor: pointer; width: 100%; border-radius: 8px; }
-    .status { margin-top: 12px; font-size: 0.88rem; text-align: center; color: #38bdf8; }
-    .comp-result { background: #0f172a; border-left: 3px solid #10b981; padding: 10px; border-radius: 8px; margin-top: 10px; font-size: 0.85rem; }
-
-    /* Styles Onglet Score Opportunité & Bucket */
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-    .chip { background: #0f172a; border: 1px solid #334155; color: #38bdf8; padding: 5px 9px; border-radius: 99px; font-size: 0.76rem; cursor: pointer; }
-    .bucket-card { background: #0f172a; border: 1px solid #334155; border-left: 4px solid #fbbf24; border-radius: 10px; padding: 11px; margin-top: 12px; }
-    .bucket-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-    .bucket-pill { font-size: 0.78rem; font-weight: 800; padding: 3px 9px; border-radius: 6px; background: rgba(251, 191, 36, 0.15); color: #fbbf24; }
-    .bucket-score { font-size: 0.76rem; color: #94a3b8; font-weight: 700; }
-    .bucket-reason { font-size: 0.82rem; color: #f8fafc; font-weight: 600; margin-bottom: 5px; line-height: 1.35; }
-    .bucket-explain { font-size: 0.77rem; color: #94a3b8; line-height: 1.4; border-top: 1px solid #1e293b; padding-top: 6px; margin-top: 6px; }
-    .bot-context { background: #0f172a; border-left: 3px solid #38bdf8; padding: 10px; border-radius: 8px; margin-top: 10px; font-size: 0.82rem; line-height: 1.45; color: #cbd5e1; }
-    .score-banner { background: #0f172a; border: 2px solid #334155; border-radius: 12px; padding: 14px; text-align: center; margin-top: 14px; }
-    .score-num { font-size: 2.4rem; font-weight: 800; line-height: 1; }
-    .verdict-badge { display: inline-block; margin-top: 8px; padding: 5px 12px; border-radius: 99px; font-size: 0.82rem; font-weight: 700; }
-    .bar-item { background: #0f172a; border-radius: 10px; padding: 10px; margin-top: 10px; border: 1px solid #263349; }
-    .bar-lbl { display: flex; justify-content: space-between; font-size: 0.82rem; font-weight: 700; color: #f8fafc; margin-bottom: 5px; }
-    .bar-bg { height: 6px; background: #1e293b; border-radius: 99px; overflow: hidden; margin-bottom: 6px; }
-    .bar-fg { height: 100%; background: #38bdf8; border-radius: 99px; transition: width 0.25s; }
-    .bar-desc { font-size: 0.77rem; color: #94a3b8; line-height: 1.35; }
-  </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#dbe6e8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#10242c" media="(prefers-color-scheme: dark)">
+  <title>Comptoir Magic</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze:wght@500;600&family=Sofia+Sans+Semi+Condensed:wght@400..800&display=swap">
+  <link rel="stylesheet" href="style.css?v=1">
 </head>
 <body>
-  <div class="container">
-    <div class="card" style="padding:12px;">
-      <label style="margin-top:0">Token GitHub (Actions R/W + Contents Read)</label>
-      <input type="password" id="ghToken" placeholder="github_pat_xxxxxxxxxxxx" onchange="saveToken()" />
-    </div>
+  <header class="entete">
+    <h1 id="titre">Évaluer une carte</h1>
+    <button class="reglages" id="ouvrirConnexion" type="button" aria-haspopup="dialog"><span class="voyant"></span><span id="etatConnexion">Connexion</span></button>
+  </header>
 
-    <div class="tabs">
-      <button id="tabScore" class="tab-btn active" onclick="switchTab('score')">🎯 Score Achat</button>
-      <button id="tabTrade" class="tab-btn" onclick="switchTab('trade')">🃏 Commande</button>
-      <button id="tabDash" class="tab-btn" onclick="switchTab('dash')">📊 Dashboard</button>
-    </div>
-
-    <!-- ONGLET 1 : ANALYSE & SCORE D'OPPORTUNITÉ CARDMARKET -->
-    <div id="viewScore">
-      <div class="card">
-        <h1>🎯 Évaluateur d'Opportunité Cardmarket</h1>
-        <div id="watchChips" class="chips"></div>
-
-        <label>Carte à analyser (autocomplétion Scryfall + Bot)</label>
-        <input type="text" id="scCardSearch" placeholder="Ex: Allosaurus Rider, Living End..." autocomplete="off" oninput="searchScoreCards(this.value)" />
-        <div id="scSuggestions" class="suggestions" style="display:none;"></div>
-
-        <label>Extension repérée</label>
-        <select id="scSetSelect" onchange="computeOpportunity()"><option value="UNK">-- Choisis une carte --</option></select>
-
-        <!-- ENCART BUCKET & RAISON DU BOT -->
-        <div id="scBucketBox" class="bucket-card">
-          <div class="bucket-header">
-            <span id="scBucketPill" class="bucket-pill">🔍 Analyse libre (Hors Watchlist)</span>
-            <span id="scBucketScore" class="bucket-score"></span>
-          </div>
-          <div id="scBucketReason" class="bucket-reason">Sélectionne une carte de la Watchlist (pastilles ci-dessus) ou tape son nom pour voir sa stratégie.</div>
-          <div id="scBucketExplain" class="bucket-explain">Le bot classe chaque opportunité en 3 poches de risque : Bucket A (Arbitrage US/EU établi), Bucket B (Sleeper < 1€ en lot de 8) ou Bucket C (Rebond technique post-chute).</div>
-        </div>
-
-        <div id="scBotContext" class="bot-context">
-          Données marché en attente de sélection...
-        </div>
+  <main>
+    <!-- ÉVALUER -->
+    <section class="vue" id="vue-evaluer">
+      <div class="recherche">
+        <label for="chercheCarte">Carte</label>
+        <input id="chercheCarte" type="search" placeholder="Trois lettres suffisent" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <div class="propositions" hidden></div>
       </div>
 
-      <div class="card">
-        <h2>📋 Chiffres lus sur la fiche Cardmarket</h2>
-        <div class="row">
-          <div><label>Articles disponibles</label><input type="number" id="scAvail" value="577" inputmode="numeric" oninput="computeOpportunity()" /></div>
-          <div><label>Nb réimpressions</label><input type="number" id="scReprints" value="4" inputmode="numeric" oninput="computeOpportunity()" /></div>
-        </div>
-        <div class="row">
-          <div><label>De (Plancher €)</label><input type="number" step="0.01" id="scFrom" value="2.20" inputmode="decimal" oninput="computeOpportunity()" /></div>
-          <div><label>Tendance des prix (€)</label><input type="number" step="0.01" id="scTrend" value="2.67" inputmode="decimal" oninput="computeOpportunity()" /></div>
-        </div>
-        <div class="row">
-          <div><label>Moy. 30 jours (€)</label><input type="number" step="0.01" id="scAvg30" value="3.13" inputmode="decimal" oninput="computeOpportunity()" /></div>
-          <div><label>Moy. 7 jours (€)</label><input type="number" step="0.01" id="scAvg7" value="2.81" inputmode="decimal" oninput="computeOpportunity()" /></div>
-          <div><label>Moy. 1 jour (€)</label><input type="number" step="0.01" id="scAvg1" value="1.53" inputmode="decimal" oninput="computeOpportunity()" /></div>
+      <section class="vitrine" id="vitrine" hidden>
+        <h2>Repérées par le bot</h2>
+        <p class="note">Règles en test : à surveiller, pas un conseil d’achat.</p>
+        <ul id="signaux"></ul>
+      </section>
+
+      <div class="analyse" id="analyse" hidden>
+        <div class="pose">
+          <figure class="carte"><img id="image" alt="" width="488" height="680"><figcaption id="sansImage" hidden></figcaption></figure>
+          <div class="rail" id="rail" role="img"></div>
         </div>
 
-        <h2 style="margin-top:14px;">🛒 Tes vendeurs repérés (même carte)</h2>
-        <div class="row">
-          <div><label>Qté</label><input type="number" id="scQty" value="3" min="1" inputmode="numeric" oninput="computeOpportunity()" /></div>
-          <div><label>Total cartes (€)</label><input type="number" step="0.01" id="scBuyTotal" value="7.85" inputmode="decimal" oninput="computeOpportunity()" /></div>
-          <div><label>Port (€)</label><input type="number" step="0.01" id="scBuyShip" value="1.82" inputmode="decimal" oninput="computeOpportunity()" /></div>
-        </div>
-        <button class="btn-mini" style="background:#38bdf8;color:#0f172a;font-weight:700;" onclick="addScoreVendor()">➕ Ajouter ce vendeur au lot (multi-vendeurs)</button>
-
-        <div id="scVendorList" class="basket-box">
-          <div style="font-size:0.8rem;color:#94a3b8;">Calcul en direct sur la saisie ci-dessus (ajoute plusieurs vendeurs pour consolider un playset).</div>
+        <div class="verdict" id="verdict" aria-live="polite">
+          <p class="phrase" id="phrase"></p>
+          <p id="explication"></p>
         </div>
 
-        <div id="scBanner" class="score-banner">
-          <div class="score-num"><span id="scTotalVal">--</span><span style="font-size:1rem;color:#94a3b8;"> / 100</span></div>
-          <div id="scVerdict" class="verdict-badge">En attente de calcul</div>
-          <div class="kpi-grid" style="margin-top:12px;margin-bottom:0;">
-            <div class="kpi-box" style="padding:8px;"><div id="scLanded" class="kpi-val" style="font-size:1.05rem;">-- €</div><div class="kpi-lbl">Coût livré / carte</div></div>
-            <div class="kpi-box" style="padding:8px;"><div id="scTarget" class="kpi-val" style="font-size:1.05rem;color:#10b981;">-- €</div><div class="kpi-lbl">Objectif vente +50%</div></div>
-          </div>
-        </div>
-
-        <div class="bar-item">
-          <div class="bar-lbl"><span>💰 Gain potentiel (US vs ton panier)</span><strong id="b1Txt">0 / 30</strong></div>
-          <div class="bar-bg"><div id="b1Fg" class="bar-fg" style="width:0%"></div></div>
-          <div id="b1Desc" class="bar-desc"></div>
-        </div>
-
-        <div class="bar-item">
-          <div class="bar-lbl"><span>📉 Bon prix par rapport à l'historique</span><strong id="b2Txt">0 / 25</strong></div>
-          <div class="bar-bg"><div id="b2Fg" class="bar-fg" style="width:0%"></div></div>
-          <div id="b2Desc" class="bar-desc"></div>
-        </div>
-
-        <div class="bar-item">
-          <div class="bar-lbl"><span>📦 Quantité en vente sur Cardmarket</span><strong id="b3Txt">0 / 20</strong></div>
-          <div class="bar-bg"><div id="b3Fg" class="bar-fg" style="width:0%"></div></div>
-          <div id="b3Desc" class="bar-desc"></div>
-        </div>
-
-        <div class="bar-item">
-          <div class="bar-lbl"><span>🖨️ Nombre d'éditions existantes</span><strong id="b4Txt">0 / 10</strong></div>
-          <div class="bar-bg"><div id="b4Fg" class="bar-fg" style="width:0%"></div></div>
-          <div id="b4Desc" class="bar-desc"></div>
-        </div>
-
-        <div class="bar-item">
-          <div class="bar-lbl"><span>🏆 Demande en tournoi (données Bot)</span><strong id="b5Txt">0 / 15</strong></div>
-          <div class="bar-bg"><div id="b5Fg" class="bar-fg" style="width:0%"></div></div>
-          <div id="b5Desc" class="bar-desc"></div>
-        </div>
-
-        <button class="btn-add action" onclick="transferToOrder()">➡️ Transférer vers ma commande</button>
-      </div>
-    </div>
-
-    <!-- ONGLET 2 : SAISIE MULTI-CARTES & COMPARATEUR -->
-    <div id="viewTrade" style="display:none;">
-      <div class="card">
-        <h2>⚖️ Comparateur Coût Rendu (FR vs UE)</h2>
-        <div class="row">
-          <div><label>Qté totale</label><input type="number" id="cmpQty" value="4" min="1" oninput="compareOffers()" /></div>
-          <div><label>Prix FR (€/u)</label><input type="number" id="frPrice" step="0.01" placeholder="6.00" oninput="compareOffers()" /></div>
-          <div><label>Port FR (€)</label><input type="number" id="frShip" step="0.01" value="1.90" oninput="compareOffers()" /></div>
-        </div>
-        <div class="row">
-          <div><label>Prix UE (€/u)</label><input type="number" id="euPrice" step="0.01" placeholder="5.00" oninput="compareOffers()" /></div>
-          <div><label>Port UE (€)</label><input type="number" id="euShip" step="0.01" value="3.00" oninput="compareOffers()" /></div>
-          <div style="display:flex;align-items:flex-end;"><button class="btn-mini" style="margin-top:0;" onclick="applyBestOffer()">Appliquer ↓</button></div>
-        </div>
-        <div id="cmpOutput" class="comp-result" style="display:none;"></div>
-      </div>
-
-      <div class="card">
-        <h1>🃏 Commande / Lot Multi-Cartes</h1>
-        <label>Type de commande</label>
-        <select id="actionType" onchange="updateActionStyle()">
-          <option value="ACHAT">🟢 ACHAT (Entrée en stock)</option>
-          <option value="VENTE">💶 VENTE (Sortie de stock)</option>
-        </select>
-
-        <label>1. Rechercher une carte (3 lettres min.)</label>
-        <input type="text" id="cardSearch" placeholder="Ex: Exploration, Chrome Mox..." autocomplete="off" oninput="searchCards(this.value)" />
-        <div id="suggestions" class="suggestions" style="display:none;"></div>
-
-        <label>Extension exacte</label>
-        <select id="setSelect"><option value="UNK">-- Choisis d'abord une carte --</option></select>
-
-        <div class="row">
-          <div><label>Quantité</label><input type="number" id="qty" value="4" min="1" /></div>
-          <div><label>Prix unitaire (€)</label><input type="number" id="priceEur" step="0.01" placeholder="2.50" /></div>
-        </div>
-
-        <button class="btn-add action" onclick="addToBasket()">➕ Ajouter cette carte à la commande</button>
-
-        <div class="basket-box">
-          <div style="font-size:0.85rem;font-weight:700;color:#38bdf8;margin-bottom:6px;">📦 Contenu de la commande (<span id="basketCount">0</span> carte(s)) :</div>
-          <div id="basketList" style="font-size:0.82rem;color:#94a3b8;">Aucune carte ajoutée. Ajoute 1 ou plusieurs cartes ci-dessus.</div>
-        </div>
-
-        <label>2. Frais de port totaux de toute la commande (€)</label>
-        <input type="number" id="shippingEur" step="0.01" value="2.40" oninput="renderBasket()" />
-
-        <button id="submitBtn" class="btn action" onclick="submitOrder()">Valider l'ACHAT complet</button>
-        <div id="status" class="status"></div>
-      </div>
-    </div>
-
-    <!-- ONGLET 3 : DASHBOARD P&L & CAPITAL -->
-    <div id="viewDash" style="display:none;">
-      <div class="card">
-        <h1>📊 Pilotage Capital (Budget 200 €)</h1>
-        <div class="kpi-grid">
-          <div class="kpi-box"><div id="kpiCash" class="kpi-val" style="color:#10b981;">200.00 €</div><div class="kpi-lbl">Trésorerie disponible</div></div>
-          <div class="kpi-box"><div id="kpiEngaged" class="kpi-val" style="color:#38bdf8;">0.00 €</div><div class="kpi-lbl">Capital engagé (Stock)</div></div>
-          <div class="kpi-box"><div id="kpiProfit" class="kpi-val" style="color:#fbbf24;">+0.00 €</div><div class="kpi-lbl">Profit Net Cumulé</div></div>
-          <div class="kpi-box"><div id="kpiWinRate" class="kpi-val">-</div><div class="kpi-lbl">Win Rate Watchlist</div></div>
-        </div>
-        <button class="btn-mini" onclick="loadDashboard()">🔄 Actualiser depuis GitHub</button>
-        <div id="dashStatus" class="status"></div>
-      </div>
-
-      <div class="card">
-        <h2>📦 Positions en Stock (Pilotage & Annulation)</h2>
-        <div id="inventoryList"><div style="color:#94a3b8;font-size:0.85rem;">Clique sur Actualiser pour charger ton stock.</div></div>
-      </div>
-
-      <div class="card">
-        <h2>🧾 Historique des Ventes Clôturées</h2>
-        <div id="soldList"><div style="color:#94a3b8;font-size:0.85rem;">Aucune vente clôturée pour le moment.</div></div>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    const OWNER = "lucsavi3182";
-    const REPO = "mtg-tracker-bot";
-    const WORKFLOW = "trade_manager.yml";
-    const INITIAL_BUDGET = 200.0;
-    let selectedCardName = "";
-    let scSelectedCardName = "Allosaurus Rider";
-    let searchTimeout = null;
-    let bestOfferCache = null;
-    let orderBasket = [];
-    let scVendors = [];
-
-    const botPrices = {};
-    const botMeta = {};
-    const botWatchlist = {};
-
-    document.getElementById("ghToken").value = localStorage.getItem("mtg_gh_token") || "";
-    function saveToken() {
-      localStorage.setItem("mtg_gh_token", document.getElementById("ghToken").value.trim());
-      loadBotCache();
-    }
-
-    function switchTab(tab) {
-      document.getElementById("viewScore").style.display = tab === "score" ? "block" : "none";
-      document.getElementById("viewTrade").style.display = tab === "trade" ? "block" : "none";
-      document.getElementById("viewDash").style.display = tab === "dash" ? "block" : "none";
-      document.getElementById("tabScore").classList.toggle("active", tab === "score");
-      document.getElementById("tabTrade").classList.toggle("active", tab === "trade");
-      document.getElementById("tabDash").classList.toggle("active", tab === "dash");
-      if (tab === "dash") loadDashboard();
-    }
-
-    async function fetchGithubCsv(path, token) {
-      const headers = token ? { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github.raw+json" } : {};
-      const url = token
-        ? `https://api.github.com/repos/${OWNER}/${REPO}/contents/${path}?ref=reports&t=${Date.now()}`
-        : `https://raw.githubusercontent.com/${OWNER}/${REPO}/reports/${path}?t=${Date.now()}`;
-      const res = await fetch(url, { headers, cache: "no-store" });
-      if (!res.ok) return [];
-      const text = await res.text();
-      return text.replace(/^\uFEFF/, "").trim().split(/\r?\n/).slice(1).map(l => l.split(";"));
-    }
-
-    async function loadBotCache() {
-      const token = document.getElementById("ghToken").value.trim();
-      const [pRows, mRows, wRows] = await Promise.all([
-        fetchGithubCsv("prices_history.csv", token),
-        fetchGithubCsv("meta_tournaments.csv", token),
-        fetchGithubCsv("watchlist_report.csv", token)
-      ]);
-
-      pRows.forEach(r => {
-        if (r.length < 9) return;
-        const key = (r[1] || "").toLowerCase();
-        if (key && !botPrices[key]) {
-          botPrices[key] = {
-            name: r[1], set: r[2] || "UNK",
-            euLow: parseFloat(r[4]) || 0,
-            euTrend: parseFloat(r[5]) || 0,
-            usMarket: parseFloat(r[6]) || 0,
-            ckBuylist: parseFloat(r[7]) || 0,
-            tix: parseFloat(r[8]) || 0
-          };
-        }
-      });
-
-      mRows.forEach(r => {
-        if (r.length < 7) return;
-        const key = (r[4] || "").toLowerCase();
-        if (!key) return;
-        if (!botMeta[key]) botMeta[key] = { decks: 0, copies: 0, formats: new Set() };
-        botMeta[key].decks += parseInt(r[6] || "1", 10);
-        botMeta[key].copies += parseInt(r[5] || "1", 10);
-        if (r[2]) botMeta[key].formats.add(r[2]);
-      });
-
-      const chipsDiv = document.getElementById("watchChips");
-      chipsDiv.innerHTML = "";
-      wRows.forEach(r => {
-        if (r.length < 6) return;
-        const key = (r[1] || "").toLowerCase();
-        if (key && !botWatchlist[key]) {
-          botWatchlist[key] = {
-            date: r[0],
-            name: r[1],
-            bucket: r[2],
-            score: r[3],
-            status: r[4],
-            entryEu: parseFloat(r[5]) || 0,
-            reason: r[8] || ""
-          };
-        }
-      });
-
-      Object.values(botWatchlist).slice(0, 6).forEach(w => {
-        const btn = document.createElement("button");
-        btn.className = "chip";
-        const icon = w.bucket === "SLEEPER_SUB1" ? "💎" : (w.bucket === "U_REBOUND" ? "📈" : "🟢");
-        btn.textContent = `${icon} ${w.name}`;
-        btn.onclick = () => selectScoreCard(w.name, true);
-        chipsDiv.appendChild(btn);
-      });
-
-      updateBucketDisplay(scSelectedCardName);
-      computeOpportunity();
-    }
-
-    function updateBucketDisplay(name) {
-      const key = (name || "").trim().toLowerCase();
-      const w = botWatchlist[key];
-      const box = document.getElementById("scBucketBox");
-      const pill = document.getElementById("scBucketPill");
-      const scoreEl = document.getElementById("scBucketScore");
-      const reasonEl = document.getElementById("scBucketReason");
-      const explainEl = document.getElementById("scBucketExplain");
-
-      if (!w) {
-        box.style.borderLeftColor = "#64748b";
-        pill.textContent = "🔍 Hors Watchlist (Analyse libre)";
-        pill.style.background = "rgba(100, 116, 139, 0.2)";
-        pill.style.color = "#cbd5e1";
-        scoreEl.textContent = "";
-        reasonEl.textContent = "Cette carte n'a pas déclenché d'alerte automatique récente dans ton bot.";
-        explainEl.textContent = "Tu peux quand même évaluer son potentiel d'achat en renseignant ses chiffres Cardmarket ci-dessous.";
-        return;
-      }
-
-      scoreEl.textContent = `Score Bot : ${w.score} (${w.status})`;
-      reasonEl.textContent = w.reason ? `📌 Signal du ${w.date} : ${w.reason}` : `Signal détecté le ${w.date} à ${w.entryEu.toFixed(2)} €`;
-
-      if (w.bucket === "ESTABLISHED") {
-        box.style.borderLeftColor = "#10b981";
-        pill.textContent = "🟢 Bucket A — Arbitrage Établi (Budget 90 €)";
-        pill.style.background = "rgba(16, 185, 129, 0.18)";
-        pill.style.color = "#10b981";
-        explainEl.textContent = "Pourquoi ce bucket ? Carte compétitive (entre 1,50 € et 22 €) présentant un écart net ≥ +50% entre l'Europe et les États-Unis, validé par sa présence dans des tournois récents (≥ 32 joueurs ou Ligues 5-0) ou un spike US/MTGO.";
-      } else if (w.bucket === "SLEEPER_SUB1") {
-        box.style.borderLeftColor = "#38bdf8";
-        pill.textContent = "💎 Bucket B — Sleeper < 1,00 € (Budget 50 €)";
-        pill.style.background = "rgba(56, 189, 248, 0.18)";
-        pill.style.color = "#38bdf8";
-        explainEl.textContent = "Pourquoi ce bucket ? Carte peu chère (< 0,95 €) jouée massivement (≥ 12 copies sur au moins 3 decks différents) alors que les boutiques US la rachètent déjà cher en Buylist. Stratégie : achat en lot de 8 exemplaires.";
-      } else if (w.bucket === "U_REBOUND") {
-        box.style.borderLeftColor = "#f59e0b";
-        pill.textContent = "📈 Bucket C — Rebond en U (Budget 40 €)";
-        pill.style.background = "rgba(245, 158, 11, 0.18)";
-        pill.style.color = "#fbbf24";
-        explainEl.textContent = "Pourquoi ce bucket ? Carte qui a chuté de plus de 35 % par rapport à son pic des 12 derniers jours, mais qui continue de performer en tournoi actif : fort potentiel de rebond technique vers son ancien cours.";
-      } else {
-        box.style.borderLeftColor = "#fbbf24";
-        pill.textContent = `⚡ Bucket : ${w.bucket}`;
-        explainEl.textContent = "Opportunité archivée dans la Watchlist de ton bot.";
-      }
-    }
-
-    function searchScoreCards(q) {
-      clearTimeout(searchTimeout);
-      const box = document.getElementById("scSuggestions");
-      if (q.trim().length < 3) { box.style.display = "none"; return; }
-      searchTimeout = setTimeout(async () => {
-        const res = await fetch(`https://api.scryfall.com/cards/autocomplete?q=${encodeURIComponent(q)}`);
-        const data = await res.json();
-        box.innerHTML = "";
-        (data.data || []).slice(0, 8).forEach(name => {
-          const div = document.createElement("div");
-          div.textContent = name;
-          div.onclick = () => selectScoreCard(name, false);
-          box.appendChild(div);
-        });
-        box.style.display = box.children.length ? "block" : "none";
-      }, 250);
-    }
-
-    async function selectScoreCard(name, autofillFromBot) {
-      scSelectedCardName = name;
-      scVendors = [];
-      renderScoreVendors();
-      document.getElementById("scCardSearch").value = name;
-      document.getElementById("scSuggestions").style.display = "none";
-
-      updateBucketDisplay(name);
-
-      const key = name.toLowerCase();
-      const p = botPrices[key];
-      const m = botMeta[key];
-
-      const setSelect = document.getElementById("scSetSelect");
-      setSelect.innerHTML = `<option value="${p ? p.set : 'UNK'}">Chargement...</option>`;
-      const res = await fetch(`https://api.scryfall.com/cards/search?q=!"${encodeURIComponent(name)}"+game:paper&unique=prints`);
-      const data = await res.json();
-      const prints = data.data || [];
-      setSelect.innerHTML = "";
-      prints.forEach(print => {
-        const opt = document.createElement("option");
-        opt.value = print.set.toUpperCase();
-        opt.textContent = `[${print.set.toUpperCase()}] ${print.set_name} (${print.released_at})`;
-        setSelect.appendChild(opt);
-      });
-      if (!prints.length) {
-        setSelect.innerHTML = `<option value="${p ? p.set : 'UNK'}">[${p ? p.set : 'UNK'}]</option>`;
-      } else if (p && p.set) {
-        setSelect.value = p.set;
-      }
-      if (prints.length > 0) {
-        document.getElementById("scReprints").value = Math.max(0, prints.length - 1);
-      }
-
-      const ctxEl = document.getElementById("scBotContext");
-      if (p) {
-        const fmts = m ? Array.from(m.formats).join(", ") : "Aucun tournoi récent";
-        const decks = m ? m.decks : 0;
-        const avgC = (m && m.decks > 0) ? (m.copies / m.decks).toFixed(1) : "0";
-        ctxEl.innerHTML = `<strong>${p.name} [${p.set}]</strong><br/>🇺🇸 US Market : <strong>${p.usMarket.toFixed(2)} $</strong> | Buylist CK : <strong>${p.ckBuylist.toFixed(2)} $</strong><br/>🏆 Méta Bot : <strong>${decks} decks</strong> (${avgC} copies/deck — ${fmts})`;
-        if (autofillFromBot && p.euTrend > 0) {
-          const currentQty = Math.max(1, parseInt(document.getElementById("scQty").value || "1", 10));
-          document.getElementById("scFrom").value = p.euLow.toFixed(2);
-          document.getElementById("scTrend").value = p.euTrend.toFixed(2);
-          document.getElementById("scBuyTotal").value = (p.euLow * currentQty).toFixed(2);
-        }
-      } else {
-        ctxEl.textContent = "Carte absente du cache CSV du bot (calcul basé sur ta saisie Cardmarket + Scryfall).";
-      }
-      computeOpportunity();
-    }
-
-    function addScoreVendor() {
-      const qty = Math.max(1, parseInt(document.getElementById("scQty").value || "0", 10));
-      const total = parseFloat(document.getElementById("scBuyTotal").value) || 0;
-      const ship = parseFloat(document.getElementById("scBuyShip").value) || 0;
-      if (qty <= 0 || total <= 0) return;
-
-      scVendors.push({ qty, total, ship });
-      document.getElementById("scQty").value = "1";
-      document.getElementById("scBuyTotal").value = "";
-      renderScoreVendors();
-      computeOpportunity();
-    }
-
-    function removeScoreVendor(idx) {
-      scVendors.splice(idx, 1);
-      renderScoreVendors();
-      computeOpportunity();
-    }
-
-    function renderScoreVendors() {
-      const box = document.getElementById("scVendorList");
-      if (!scVendors.length) {
-        box.innerHTML = `<div style="font-size:0.8rem;color:#94a3b8;">Calcul en direct sur la saisie ci-dessus (ajoute plusieurs vendeurs pour consolider un playset).</div>`;
-        return;
-      }
-      box.innerHTML = "";
-      scVendors.forEach((v, idx) => {
-        const unitLanded = ((v.total + v.ship) / v.qty).toFixed(2);
-        const div = document.createElement("div");
-        div.className = "basket-row";
-        div.innerHTML = `<span><strong>Vendeur ${idx + 1} :</strong> ${v.qty}x pour ${v.total.toFixed(2)}€ + ${v.ship.toFixed(2)}€ port <em>(${unitLanded}€/u)</em></span>
-                         <button class="del-btn" onclick="removeScoreVendor(${idx})">✕</button>`;
-        box.appendChild(div);
-      });
-    }
-
-    function computeOpportunity() {
-      const name = (scSelectedCardName || document.getElementById("scCardSearch").value || "Allosaurus Rider").trim();
-      const key = name.toLowerCase();
-      const p = botPrices[key] || { usMarket: 6.19, ckBuylist: 3.10 };
-      const m = botMeta[key] || { decks: 1, copies: 4 };
-
-      const avail = parseFloat(document.getElementById("scAvail").value) || 500;
-      const reprints = parseFloat(document.getElementById("scReprints").value) || 0;
-      const cmTrend = parseFloat(document.getElementById("scTrend").value) || 0;
-      const avg30 = parseFloat(document.getElementById("scAvg30").value) || cmTrend;
-      const avg7 = parseFloat(document.getElementById("scAvg7").value) || cmTrend;
-
-      let qty = 0, buyTotal = 0, buyS = 0;
-      if (scVendors.length > 0) {
-        scVendors.forEach(v => { qty += v.qty; buyTotal += v.total; buyS += v.ship; });
-      } else {
-        qty = Math.max(1, parseInt(document.getElementById("scQty").value || "1", 10));
-        buyTotal = parseFloat(document.getElementById("scBuyTotal").value) || 0;
-        buyS = parseFloat(document.getElementById("scBuyShip").value) || 0;
-      }
-      const buyU = qty > 0 ? (buyTotal / qty) : 0;
-      const landed = qty > 0 ? ((buyTotal + buyS) / qty) : 0;
-      const target = (landed * 1.50) / 0.95;
-
-      const usNetEur = (p.usMarket * 0.92 * 0.95) - (0.25 / qty);
-      const usRoi = landed > 0 ? ((usNetEur - landed) / landed) * 100 : 0;
-      let s1 = usRoi >= 80 ? 30 : (usRoi >= 50 ? 24 : (usRoi >= 30 ? 16 : (usRoi >= 10 ? 8 : 0)));
-      if (p.ckBuylist * 0.92 >= landed) s1 = Math.min(30, s1 + 5);
-      const vendorTag = scVendors.length > 1 ? ` sur ${scVendors.length} vendeurs (${qty} cartes)` : ` (${qty} carte(s))`;
-      const d1 = `Coût livré moyen${vendorTag} : ${landed.toFixed(2)} €/u contre ${p.usMarket.toFixed(2)} $ aux US (${usRoi >= 0 ? "+" : ""}${Math.round(usRoi)} % de marge estimée).`;
-
-      let s2 = 8;
-      let d2Price = "Prix au-dessus de la tendance actuelle";
-      if (cmTrend > 0 && buyU <= cmTrend) {
-        s2 += 9;
-        d2Price = `Tu achètes sous la tendance (${buyU.toFixed(2)} € vs ${cmTrend.toFixed(2)} €)`;
-      } else if (cmTrend > 0 && landed <= cmTrend * 1.20) {
-        s2 += 5;
-        d2Price = `Prix proche de la tendance (${cmTrend.toFixed(2)} €)`;
-      }
-      let d2Hist = "";
-      if (avg30 > cmTrend * 1.10) {
-        s2 += 8;
-        d2Hist = ` + la moyenne 30j est plus haute (${avg30.toFixed(2)} €), bon potentiel de rebond.`;
-      } else if (avg7 > cmTrend) {
-        s2 += 4;
-        d2Hist = ` + légère marge vers la moyenne 7j (${avg7.toFixed(2)} €).`;
-      } else {
-        d2Hist = ` (la carte est déjà proche de son pic sur 30j).`;
-      }
-      s2 = Math.min(25, s2);
-
-      let s3 = 5, d3 = "";
-      if (avail <= 350) {
-        s3 = 20;
-        d3 = `${avail} exemplaires seulement en Europe : offre très faible, le prix peut monter très vite.`;
-      } else if (avail <= 650) {
-        s3 = 15;
-        d3 = `${avail} exemplaires en vente : stock modéré, peut se vider vite si un deck perce.`;
-      } else if (avail <= 1000) {
-        s3 = 10;
-        d3 = `${avail} exemplaires disponibles : stock correct mais demande du volume pour monter.`;
-      } else {
-        s3 = 5;
-        d3 = `${avail} exemplaires disponibles : offre abondante, hausse plus lente en Europe.`;
-      }
-
-      let s4 = 2, d4 = "";
-      if (reprints <= 2) {
-        s4 = 10;
-        d4 = `${reprints} réimpression(s) : carte très peu rééditée, forte valeur de rareté.`;
-      } else if (reprints <= 4) {
-        s4 = 7;
-        d4 = `${reprints} réimpressions : offre assez contenue, bon maintien de la cote.`;
-      } else if (reprints <= 6) {
-        s4 = 4;
-        d4 = `${reprints} réimpressions : plusieurs versions existent, viser un prix de revente prudent.`;
-      } else {
-        s4 = 2;
-        d4 = `${reprints} réimpressions : carte très rééditée, plafond de hausse limité.`;
-      }
-
-      let s5 = 0, d5 = "";
-      if (m.decks >= 3) {
-        s5 = 15;
-        d5 = `Très jouée (${m.decks} decks récents) : forte demande des joueurs, revente rapide.`;
-      } else if (m.decks >= 1) {
-        s5 = 11;
-        const avgC = (m.copies / m.decks).toFixed(1);
-        if (avgC >= 3.2) {
-          s5 = 15;
-          d5 = `Jouée en playset (${avgC} copies/deck) sur ${m.decks} deck(s) récent(s) : les acheteurs prennent par 4.`;
-        } else {
-          d5 = `Présente dans ${m.decks} deck(s) récent(s) (${avgC} copies/deck) : demande active.`;
-        }
-      } else {
-        d5 = "Aucun résultat détecté dans les tournois des 7 derniers jours.";
-      }
-
-      const total = Math.round(s1 + s2 + s3 + s4 + s5);
-      document.getElementById("scTotalVal").textContent = total;
-      document.getElementById("scLanded").textContent = `${landed.toFixed(2)} €`;
-      document.getElementById("scTarget").textContent = `${target.toFixed(2)} €`;
-
-      const vEl = document.getElementById("scVerdict");
-      const bEl = document.getElementById("scBanner");
-      if (total >= 70) {
-        vEl.textContent = "🟢 FORTE OPPORTUNITÉ — Acheter en lot";
-        vEl.style.background = "rgba(16, 185, 129, 0.2)"; vEl.style.color = "#10b981"; bEl.style.borderColor = "#10b981";
-      } else if (total >= 50) {
-        vEl.textContent = "🟡 CORRECT — Grouper pour amortir le port";
-        vEl.style.background = "rgba(245, 158, 11, 0.2)"; vEl.style.color = "#fbbf24"; bEl.style.borderColor = "#f59e0b";
-      } else {
-        vEl.textContent = "🔴 FAIBLE MARGE / DILUÉ — Passer";
-        vEl.style.background = "rgba(239, 68, 68, 0.2)"; vEl.style.color = "#ef4444"; bEl.style.borderColor = "#ef4444";
-      }
-
-      setBar("b1", s1, 30, d1);
-      setBar("b2", s2, 25, d2Price + d2Hist);
-      setBar("b3", s3, 20, d3);
-      setBar("b4", s4, 10, d4);
-      setBar("b5", s5, 15, d5);
-    }
-
-    function setBar(id, val, max, desc) {
-      document.getElementById(`${id}Txt`).textContent = `${val} / ${max}`;
-      document.getElementById(`${id}Fg`).style.width = `${(val / max) * 100}%`;
-      document.getElementById(`${id}Desc`).textContent = desc;
-    }
-
-    function upsertBasketItem(name, scode, qty, price) {
-      const normName = name.trim();
-      const normSet = (scode || "UNK").toUpperCase();
-      const existing = orderBasket.find(
-        item => item.name.toLowerCase() === normName.toLowerCase() && (item.scode || "UNK").toUpperCase() === normSet
-      );
-
-      if (existing) {
-        const newQty = existing.qty + qty;
-        const totalValue = (existing.qty * existing.price) + (qty * price);
-        existing.qty = newQty;
-        existing.price = totalValue / newQty;
-      } else {
-        orderBasket.push({ name: normName, scode: normSet, qty, price });
-      }
-    }
-
-    function transferToOrder() {
-      const name = (scSelectedCardName || document.getElementById("scCardSearch").value || "").trim();
-      const key = name.toLowerCase();
-      const fallbackSet = (botPrices[key] && botPrices[key].set) ? botPrices[key].set : "UNK";
-      const scode = document.getElementById("scSetSelect").value || fallbackSet;
-
-      let qty = 0, buyTotal = 0, ship = 0;
-      if (scVendors.length > 0) {
-        scVendors.forEach(v => { qty += v.qty; buyTotal += v.total; ship += v.ship; });
-      } else {
-        qty = Math.max(1, parseInt(document.getElementById("scQty").value) || 1);
-        buyTotal = parseFloat(document.getElementById("scBuyTotal").value) || 0;
-        ship = parseFloat(document.getElementById("scBuyShip").value) || 0;
-      }
-      const price = buyTotal / qty;
-      if (!name || price <= 0) return;
-
-      upsertBasketItem(name, scode, qty, price);
-      scVendors = [];
-      renderScoreVendors();
-
-      document.getElementById("actionType").value = "ACHAT";
-      updateActionStyle();
-      document.getElementById("shippingEur").value = ship.toFixed(2);
-      renderBasket();
-      switchTab("trade");
-      document.getElementById("status").textContent = `✅ ${qty}x ${name} [${scode}] (moy. ${price.toFixed(2)}€/u + ${ship.toFixed(2)}€ port) transféré !`;
-    }
-
-    function compareOffers() {
-      const q = parseInt(document.getElementById("cmpQty").value) || 1;
-      const frP = parseFloat(document.getElementById("frPrice").value);
-      const frS = parseFloat(document.getElementById("frShip").value) || 0;
-      const euP = parseFloat(document.getElementById("euPrice").value);
-      const euS = parseFloat(document.getElementById("euShip").value) || 0;
-      const out = document.getElementById("cmpOutput");
-      if (isNaN(frP) || isNaN(euP)) { out.style.display = "none"; return; }
-
-      const frUnit = frP + (frS / q);
-      const euUnit = euP + (euS / q);
-      const diffTotal = Math.abs((frUnit - euUnit) * q).toFixed(2);
-      if (frUnit <= euUnit) {
-        bestOfferCache = { qty: q, price: frP, ship: frS };
-        out.innerHTML = `🇫🇷 <strong>France gagnante : ${frUnit.toFixed(2)}€/u</strong> vs UE ${euUnit.toFixed(2)}€/u (Économie : <strong>${diffTotal}€</strong>)`;
-      } else {
-        bestOfferCache = { qty: q, price: euP, ship: euS };
-        out.innerHTML = `🇪🇺 <strong>Étranger gagnant : ${euUnit.toFixed(2)}€/u</strong> vs FR ${frUnit.toFixed(2)}€/u (Économie : <strong>${diffTotal}€</strong>)`;
-      }
-      out.style.display = "block";
-    }
-
-    function applyBestOffer() {
-      if (!bestOfferCache) return;
-      document.getElementById("actionType").value = "ACHAT";
-      updateActionStyle();
-      document.getElementById("qty").value = bestOfferCache.qty;
-      document.getElementById("priceEur").value = bestOfferCache.price.toFixed(2);
-      document.getElementById("shippingEur").value = bestOfferCache.ship.toFixed(2);
-    }
-
-    function updateActionStyle() {
-      const act = document.getElementById("actionType").value;
-      const btn = document.getElementById("submitBtn");
-      const ship = document.getElementById("shippingEur");
-      if (act === "ACHAT") {
-        btn.textContent = "Valider l'ACHAT complet"; btn.classList.remove("btn-sell"); ship.value = "2.40";
-      } else {
-        btn.textContent = "Valider la VENTE complète"; btn.classList.add("btn-sell"); ship.value = "0.25";
-      }
-      renderBasket();
-    }
-
-    function searchCards(q) {
-      clearTimeout(searchTimeout);
-      const box = document.getElementById("suggestions");
-      if (q.trim().length < 3) { box.style.display = "none"; return; }
-      searchTimeout = setTimeout(async () => {
-        const res = await fetch(`https://api.scryfall.com/cards/autocomplete?q=${encodeURIComponent(q)}`);
-        const data = await res.json();
-        box.innerHTML = "";
-        (data.data || []).slice(0, 8).forEach(name => {
-          const div = document.createElement("div");
-          div.textContent = name;
-          div.onclick = () => selectCard(name);
-          box.appendChild(div);
-        });
-        box.style.display = box.children.length ? "block" : "none";
-      }, 250);
-    }
-
-    async function selectCard(name) {
-      selectedCardName = name;
-      document.getElementById("cardSearch").value = name;
-      document.getElementById("suggestions").style.display = "none";
-      const setSelect = document.getElementById("setSelect");
-      setSelect.innerHTML = "<option value='UNK'>Chargement...</option>";
-      const res = await fetch(`https://api.scryfall.com/cards/search?q=!"${encodeURIComponent(name)}"+game:paper&unique=prints`);
-      const data = await res.json();
-      setSelect.innerHTML = "";
-      (data.data || []).forEach(print => {
-        const opt = document.createElement("option");
-        opt.value = print.set.toUpperCase();
-        const eur = print.prices?.eur ? ` (~${print.prices.eur}€)` : "";
-        opt.textContent = `[${print.set.toUpperCase()}] ${print.set_name} (${print.released_at})${eur}`;
-        setSelect.appendChild(opt);
-      });
-    }
-
-    function addToBasket() {
-      const status = document.getElementById("status");
-      const name = selectedCardName || document.getElementById("cardSearch").value.trim();
-      const scode = document.getElementById("setSelect").value || "UNK";
-      const qty = parseInt(document.getElementById("qty").value, 10) || 0;
-      const price = parseFloat(document.getElementById("priceEur").value);
-
-      if (!name) { status.textContent = "❌ Choisis une carte d'abord."; return; }
-      if (qty <= 0 || isNaN(price) || price <= 0) { status.textContent = "❌ Quantité ou prix unitaire invalide."; return; }
-
-      upsertBasketItem(name, scode, qty, price);
-      selectedCardName = "";
-      document.getElementById("cardSearch").value = "";
-      document.getElementById("priceEur").value = "";
-      status.textContent = `➕ ${qty}x ${name} [${scode}] consolidé dans le panier.`;
-      renderBasket();
-    }
-
-    function removeFromBasket(idx) {
-      orderBasket.splice(idx, 1);
-      renderBasket();
-    }
-
-    function renderBasket() {
-      const list = document.getElementById("basketList");
-      const totalCards = orderBasket.reduce((s, item) => s + item.qty, 0);
-      const totalShip = parseFloat(document.getElementById("shippingEur").value) || 0;
-      document.getElementById("basketCount").textContent = totalCards;
-
-      if (!orderBasket.length) {
-        list.innerHTML = "Aucune carte ajoutée. Ajoute 1 ou plusieurs cartes ci-dessus.";
-        return;
-      }
-
-      const shipPerCard = totalCards > 0 ? (totalShip / totalCards) : 0;
-      list.innerHTML = "";
-      orderBasket.forEach((item, idx) => {
-        const allocatedShip = (shipPerCard * item.qty).toFixed(2);
-        const div = document.createElement("div");
-        div.className = "basket-row";
-        div.innerHTML = `<span><strong>${item.qty}x ${item.name}</strong> [${item.scode || "UNK"}] @ ${item.price.toFixed(2)}€ <em style="color:#94a3b8;">(+${allocatedShip}€ port)</em></span>
-                         <button class="del-btn" onclick="removeFromBasket(${idx})">✕</button>`;
-        list.appendChild(div);
-      });
-    }
-
-    async function submitOrder() {
-      const token = document.getElementById("ghToken").value.trim();
-      const status = document.getElementById("status");
-      if (!token) { status.textContent = "❌ Renseigne ton Token GitHub en haut."; return; }
-
-      if (!orderBasket.length) {
-        const directName = selectedCardName || document.getElementById("cardSearch").value.trim();
-        const directPrice = parseFloat(document.getElementById("priceEur").value);
-        if (directName && directPrice > 0) addToBasket();
-      }
-
-      if (!orderBasket.length) { status.textContent = "❌ Le panier de commande est vide."; return; }
-
-      const totalShip = parseFloat(document.getElementById("shippingEur").value) || 0;
-      const act = document.getElementById("actionType").value;
-
-      if (act === "ACHAT") {
-        status.textContent = `⏳ Envoi groupé de ${orderBasket.length} ligne(s) en une transaction...`;
-        const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
-          method: "POST",
-          headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json", "Content-Type": "application/json" },
-          body: JSON.stringify({
-            ref: "main",
-            inputs: {
-              action: "ACHAT_LOT",
-              card_name: `${orderBasket.length} carte(s)`,
-              set_code: "LOT",
-              quantity: String(orderBasket.reduce((s, it) => s + it.qty, 0)),
-              price_eur: "0",
-              shipping_eur: totalShip.toFixed(2),
-              record_id: "",
-              batch_json: JSON.stringify(orderBasket)
-            }
-          })
-        });
-        if (res.status !== 204) {
-          status.textContent = `❌ Erreur GitHub (${res.status}) lors de l'envoi du lot.`;
-          return;
-        }
-      } else {
-        const totalCards = orderBasket.reduce((s, item) => s + item.qty, 0);
-        const shipPerCard = totalShip / totalCards;
-        status.textContent = `⏳ Envoi de ${orderBasket.length} vente(s)...`;
-        for (let i = 0; i < orderBasket.length; i++) {
-          const item = orderBasket[i];
-          const allocatedShip = (shipPerCard * item.qty).toFixed(2);
-          const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
-            method: "POST",
-            headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json", "Content-Type": "application/json" },
-            body: JSON.stringify({
-              ref: "main",
-              inputs: {
-                action: "VENTE",
-                card_name: item.name,
-                set_code: item.scode || "UNK",
-                quantity: String(item.qty),
-                price_eur: item.price.toFixed(2),
-                shipping_eur: allocatedShip,
-                record_id: "",
-                batch_json: "[]"
-              }
-            })
-          });
-          if (res.status !== 204) {
-            status.textContent = `❌ Erreur GitHub (${res.status}) sur ${item.name}.`;
-            return;
-          }
-          if (i < orderBasket.length - 1) await new Promise(r => setTimeout(r, 4000));
-        }
-      }
-
-      orderBasket = [];
-      renderBasket();
-      status.textContent = "✅ Commande complète envoyée ! Confirmation ntfy dans ~25s.";
-    }
-
-    function prepareSellFromStock(name, scode, qty, suggestedPrice) {
-      upsertBasketItem(name, scode || "UNK", parseInt(qty, 10) || 1, parseFloat(suggestedPrice) || 0);
-
-      document.getElementById("actionType").value = "VENTE";
-      updateActionStyle();
-      renderBasket();
-      switchTab("trade");
-      document.getElementById("status").textContent =
-        `💶 Vente préparée : ${qty}x ${name} [${scode}] @ ${parseFloat(suggestedPrice).toFixed(2)}€/u. Vérifie le prix et valide !`;
-    }
-
-    async function deleteRecord(recordId, label) {
-      const token = document.getElementById("ghToken").value.trim();
-      const dStatus = document.getElementById("dashStatus");
-      if (!token) { dStatus.textContent = "❌ Token GitHub requis en haut de page."; return; }
-
-      const ok = confirm(`Annuler et supprimer définitivement la ligne #${recordId} (${label}) ?\n\nCette action retirera la ligne de ta base SQLite et recalculera ta trésorerie.`);
-      if (!ok) return;
-
-      dStatus.textContent = `⏳ Suppression de la ligne #${recordId} en cours...`;
-      const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
-        method: "POST",
-        headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json", "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ref: "main",
-          inputs: {
-            action: "SUPPRIMER",
-            card_name: label,
-            set_code: "UNK",
-            quantity: "0",
-            price_eur: "0",
-            shipping_eur: "0",
-            record_id: String(recordId),
-            batch_json: "[]"
-          }
-        })
-      });
-
-      if (res.status === 204) {
-        dStatus.textContent = `✅ Demande de suppression #${recordId} envoyée ! Attends ~25s puis clique sur Actualiser.`;
-      } else {
-        dStatus.textContent = `❌ Erreur GitHub (${res.status}) lors de la suppression.`;
-      }
-    }
-
-    async function loadDashboard() {
-      const token = document.getElementById("ghToken").value.trim();
-      const dStatus = document.getElementById("dashStatus");
-      if (!token) { dStatus.textContent = "❌ Token GitHub requis."; return; }
-      dStatus.textContent = "⏳ Chargement des rapports CSV...";
-
-      const [invRows, watchRows] = await Promise.all([
-        fetchGithubCsv("inventory_report.csv", token),
-        fetchGithubCsv("watchlist_report.csv", token)
-      ]);
-
-      let engaged = 0, realizedProfit = 0;
-      const listDiv = document.getElementById("inventoryList");
-      const soldDiv = document.getElementById("soldList");
-      listDiv.innerHTML = "";
-      soldDiv.innerHTML = "";
-
-      invRows.forEach(r => {
-        if (r.length < 14) return;
-        const [id, bDate, name, scode, qty, buyU, buyS, totCost, targetU, currEu, soldU, sellFees, sDate, status] = r;
-        const cost = parseFloat(totCost) || 0;
-        const q = parseInt(qty, 10) || 1;
-        const curPrice = parseFloat(currEu) || 0;
-        const tgtPrice = parseFloat(targetU) || 0;
-        const unitCost = cost / q;
-        const safeName = name.replace(/'/g, "\\'");
-
-        if (status === "SOLD") {
-          const rev = ((parseFloat(soldU) || 0) * q * 0.95) - (parseFloat(sellFees) || 0);
-          const netTrade = rev - cost;
-          realizedProfit += netTrade;
-
-          const sItem = document.createElement("div");
-          sItem.className = "pos-item";
-          sItem.style.borderLeftColor = netTrade >= 0 ? "#10b981" : "#ef4444";
-          sItem.innerHTML = `
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong>#${id} • ${q}x ${name} [${scode}]</strong>
-              <span style="font-weight:700;color:${netTrade >= 0 ? "#10b981" : "#ef4444"};">${netTrade >= 0 ? "+" : ""}${netTrade.toFixed(2)}€</span>
+        <div class="fiche">
+          <label>Édition<select id="edition"></select></label>
+
+          <fieldset>
+            <legend>Ton offre</legend>
+            <div id="offres"></div>
+            <button type="button" class="lien" id="ajouterVendeur">Ajouter un vendeur</button>
+          </fieldset>
+
+          <fieldset>
+            <legend>Cotes Cardmarket</legend>
+            <p class="note" id="sourceCotes"></p>
+            <div class="grille">
+              <label>Offre la plus basse<input data-cote="bas" type="number" step="0.01" min="0" inputmode="decimal"></label>
+              <label>Tendance<input data-cote="tendance" type="number" step="0.01" min="0" inputmode="decimal"></label>
+              <label>Moyenne 7 jours<input data-cote="moy7" type="number" step="0.01" min="0" inputmode="decimal"></label>
+              <label>Moyenne 30 jours<input data-cote="moy30" type="number" step="0.01" min="0" inputmode="decimal"></label>
+              <label>Exemplaires en vente<input data-cote="dispo" type="number" min="0" inputmode="numeric"></label>
             </div>
-            <div style="color:#94a3b8;font-size:0.78rem;margin-top:3px;">
-              Vendu le ${sDate} à ${soldU}€/u (coût ${cost.toFixed(2)}€)
-            </div>
-            <button class="btn-mini" style="background:#334155;color:#fca5a5;margin-top:6px;"
-              onclick="deleteRecord(${id}, '${q}x ${safeName}')">
-              🗑️ Supprimer cette vente (#${id})
-            </button>
-          `;
-          soldDiv.appendChild(sItem);
-        } else {
-          engaged += cost;
-          const estNetNow = (curPrice * q * 0.95) - 0.25;
-          const latentPnl = estNetNow - cost;
-          const latentPct = cost > 0 ? ((latentPnl / cost) * 100).toFixed(0) : "0";
-          const pnlColor = latentPnl >= 0 ? "#10b981" : "#94a3b8";
+          </fieldset>
 
-          let badge = "⏳ EN COURS";
-          let borderColor = "#38bdf8";
-          if (status === "LET_IT_RUN") { badge = "🚀 LAISSER COURIR"; borderColor = "#10b981"; }
-          else if (status === "TAKE_PROFIT") { badge = "💰 PRENDRE PROFIT"; borderColor = "#10b981"; }
-          else if (status === "URGENT_SELL") { badge = "🚨 VENDRE URGENT"; borderColor = "#ef4444"; }
+          <section>
+            <h2>Repères</h2>
+            <dl class="reperes" id="reperes"></dl>
+          </section>
 
-          const suggestedSell = curPrice > 0 ? curPrice : tgtPrice;
+          <button type="button" class="bouton" id="versCommande">Ajouter à la commande</button>
+        </div>
+      </div>
+    </section>
 
-          const div = document.createElement("div");
-          div.className = "pos-item";
-          div.style.borderLeftColor = borderColor;
-          div.innerHTML = `
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-              <strong>#${id} • ${q}x ${name} [${scode}]</strong>
-              <span style="font-size:0.75rem;font-weight:700;">${badge}</span>
-            </div>
-            <div style="color:#cbd5e1;font-size:0.8rem;line-height:1.45;">
-              Achat livré : <strong>${unitCost.toFixed(2)}€/u</strong> (Total ${cost.toFixed(2)}€) • ${bDate}<br/>
-              Cours EU : <strong>${curPrice.toFixed(2)}€/u</strong> (Cible : ${tgtPrice.toFixed(2)}€/u) •
-              Latent : <strong style="color:${pnlColor};">${latentPnl >= 0 ? "+" : ""}${latentPnl.toFixed(2)}€ (${latentPct}%)</strong>
-            </div>
-            <div class="row" style="margin-top:8px;">
-              <div>
-                <button class="btn-mini" style="background:#f59e0b;color:#451a03;font-weight:700;margin-top:0;"
-                  onclick="prepareSellFromStock('${safeName}', '${scode}', ${q}, ${suggestedSell})">
-                  💶 Vendre (${q}x)
-                </button>
-              </div>
-              <div style="flex:0.55;">
-                <button class="btn-mini" style="background:#7f1d1d;color:#fecaca;font-weight:700;margin-top:0;"
-                  onclick="deleteRecord(${id}, '${q}x ${safeName}')">
-                  🗑️ Annuler
-                </button>
-              </div>
-            </div>
-          `;
-          listDiv.appendChild(div);
-        }
-      });
+    <!-- COMMANDE -->
+    <section class="vue" id="vue-commande" hidden>
+      <div class="bascule" role="radiogroup" aria-label="Type de commande">
+        <label><input type="radio" name="sens" value="ACHAT" checked>Achat</label>
+        <label><input type="radio" name="sens" value="VENTE">Vente</label>
+      </div>
 
-      if (!listDiv.children.length) {
-        listDiv.innerHTML = "<div style='color:#94a3b8;font-size:0.85rem;'>Aucune position ouverte en stock.</div>";
-      }
-      if (!soldDiv.children.length) {
-        soldDiv.innerHTML = "<div style='color:#94a3b8;font-size:0.85rem;'>Aucune vente clôturée pour le moment.</div>";
-      }
+      <section class="panier">
+        <h2 id="titrePanier">Aucune carte</h2>
+        <ul id="lignes"></ul>
+        <div class="total">
+          <label>Port total<input id="port" type="number" step="0.01" min="0" value="2.40" inputmode="decimal"></label>
+          <output id="total"></output>
+        </div>
+        <button type="button" class="bouton" id="valider" disabled>Enregistrer l’achat</button>
+      </section>
 
-      const cash = INITIAL_BUDGET + realizedProfit - engaged;
-      document.getElementById("kpiCash").textContent = `${cash.toFixed(2)} €`;
-      document.getElementById("kpiEngaged").textContent = `${engaged.toFixed(2)} €`;
-      document.getElementById("kpiProfit").textContent = `${realizedProfit >= 0 ? "+" : ""}${realizedProfit.toFixed(2)} €`;
+      <section class="ajout">
+        <h2>Ajouter une carte</h2>
+        <div class="recherche">
+          <label for="chercheAjout">Carte</label>
+          <input id="chercheAjout" type="search" placeholder="Trois lettres suffisent" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <div class="propositions" hidden></div>
+        </div>
+        <label>Édition<select id="editionAjout"><option value="UNK">Choisis d’abord une carte</option></select></label>
+        <div class="grille">
+          <label>Quantité<input id="quantiteAjout" type="number" min="1" value="4" inputmode="numeric"></label>
+          <label>Prix unitaire<input id="prixAjout" type="number" step="0.01" min="0" inputmode="decimal"></label>
+        </div>
+        <button type="button" class="bouton second" id="ajouterLigne">Ajouter cette carte</button>
+      </section>
 
-      const wins = watchRows.filter(r => r[4] === "CONFIRMED_SPIKE").length;
-      const fails = watchRows.filter(r => r[4] === "FAILED").length;
-      const wr = (wins + fails) > 0 ? `${((wins / (wins + fails)) * 100).toFixed(1)}% (${wins}W/${fails}L)` : "En cours";
-      document.getElementById("kpiWinRate").textContent = wr;
-      dStatus.textContent = "✅ Stock synchronisé.";
-    }
+      <details class="comparateur">
+        <summary>Comparer deux vendeurs</summary>
+        <div class="grille trois">
+          <label>Quantité<input id="cmpQte" type="number" min="1" value="4" inputmode="numeric"></label>
+          <label>Prix, France<input id="cmpPrixFr" type="number" step="0.01" min="0" inputmode="decimal"></label>
+          <label>Port, France<input id="cmpPortFr" type="number" step="0.01" min="0" value="1.90" inputmode="decimal"></label>
+          <span></span>
+          <label>Prix, étranger<input id="cmpPrixUe" type="number" step="0.01" min="0" inputmode="decimal"></label>
+          <label>Port, étranger<input id="cmpPortUe" type="number" step="0.01" min="0" value="3.00" inputmode="decimal"></label>
+        </div>
+        <p id="cmpResultat" aria-live="polite">Saisis les deux prix pour voir lequel revient le moins cher.</p>
+        <button type="button" class="lien" id="cmpAppliquer" hidden>Reprendre cette offre</button>
+      </details>
+    </section>
 
-    loadBotCache();
-  </script>
+    <!-- STOCK -->
+    <section class="vue" id="vue-stock" hidden>
+      <section class="budget" aria-labelledby="titreBudget">
+        <h2 id="titreBudget">Budget de départ : 200 €</h2>
+        <div class="jauge" id="jauge"><span></span></div>
+        <dl>
+          <div><dt>Disponible</dt><dd id="disponible">–</dd></div>
+          <div><dt>En cartes</dt><dd id="engage">–</dd></div>
+          <div><dt>Gagné sur les ventes</dt><dd id="gagne">–</dd></div>
+        </dl>
+        <p class="note" id="bilanSignaux"></p>
+      </section>
+
+      <section>
+        <div class="titre-action"><h2>En stock</h2><button type="button" class="lien" id="actualiser">Actualiser</button></div>
+        <ul class="positions" id="positions"></ul>
+      </section>
+
+      <section>
+        <h2>Vendues</h2>
+        <ul class="positions vendues" id="vendues"></ul>
+      </section>
+    </section>
+  </main>
+
+  <nav aria-label="Écrans">
+    <button type="button" data-vue="evaluer" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="10" height="14" rx="1.6"/><path d="M18 4v16M15.5 7H18M15.5 12H18M15.5 17H18"/></svg>Évaluer</button>
+    <button type="button" data-vue="commande"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="1.6"/><path d="m4 8 8 6 8-6"/></svg>Commande<span class="pastille" id="pastille" hidden></span></button>
+    <button type="button" data-vue="stock"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="11" height="15" rx="1.6"/><path d="M6 6v13.4c0 .9.7 1.6 1.6 1.6H17"/></svg>Stock</button>
+  </nav>
+
+  <div class="message" id="message" popover="manual" role="status"></div>
+
+  <dialog id="connexion">
+    <form method="dialog">
+      <h2>Connexion à GitHub</h2>
+      <p>L’app lit les rapports du bot et lui envoie tes achats et tes ventes. Il lui faut un jeton GitHub limité au dépôt <b>mtg-tracker-bot</b>, avec les droits <b>Contents</b> en lecture et <b>Actions</b> en lecture et écriture.</p>
+      <label>Jeton<input id="jeton" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+      <p class="note">Il reste dans ce navigateur.</p>
+      <div class="actions"><button class="lien" value="non" formnovalidate>Fermer</button><button class="bouton" value="oui">Enregistrer</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="confirmation">
+    <form method="dialog">
+      <h2 id="confirmationTitre"></h2>
+      <p id="confirmationTexte"></p>
+      <div class="actions"><button class="lien" value="non">Garder la ligne</button><button class="bouton danger" value="oui">Supprimer la ligne</button></div>
+    </form>
+  </dialog>
+
+  <script src="app.js?v=1" type="module"></script>
 </body>
 </html>
